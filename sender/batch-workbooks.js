@@ -78,7 +78,7 @@ async function generateReceiptWorkbook(deliveries, ctx, receipts) {
   const groups=new Map();
   for(const o of orders) {
     const receipt=receipts.get(String(o.no))||null;
-    if(!receipt || !receipt.signature_png || !Array.isArray(receipt.items)) throw new Error('Missing signed receipt for order '+o.no);
+    if(!receipt || !Array.isArray(receipt.items) || !(receipt.signature_png || receipt.approval_type === 'owner_override')) throw new Error('Missing confirmed receipt for order '+o.no);
     const k=o.dept||receipt.department||'أخرى';
     if(!groups.has(k)) groups.set(k,[]);
     groups.get(k).push({...o,receipt});
@@ -100,21 +100,25 @@ async function generateReceiptWorkbook(deliveries, ctx, receipts) {
       let n=1;
       for(const line of o.lines) {
         const actual=byId.get(Number(line.id));
-        if(!actual) throw new Error('Receipt item missing from signed snapshot: '+o.no+'/'+line.id);
-        [n++,line.ar,line.en,actual.requested,actual.issued,actual.received,actual.unit||line.unit||'—',o.dept].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bg:row%2?'F5F8FA':'FFFFFF',bold:i===5}));
+        if(!actual) throw new Error('Receipt item missing from confirmed snapshot: '+o.no+'/'+line.id);
+        [n++,actual.name_ar||line.ar,actual.name_en||line.en,actual.requested,actual.issued,actual.received,actual.unit||line.unit||'—',o.dept].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bg:row%2?'F5F8FA':'FFFFFF',bold:i===5}));
         row++;
       }
       ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),'اسم المستلم / RECIPIENT',{bold:true,bg:'E9DFC9',align:'right'});
-      ws.mergeCells(row,3,row,5);put(ws.getCell(row,3),receipt.recipient_name,{bold:true});
+      ws.mergeCells(row,3,row,5);put(ws.getCell(row,3),receipt.approval_type==='owner_override'?receipt.approver_name:receipt.recipient_name,{bold:true});
       ws.mergeCells(row,6,row,8);put(ws.getCell(row,6),'تاريخ ووقت الاستلام / RECEIVED AT: '+new Date(receipt.confirmed_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),{size:9});
       row++;
-      ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),'التوقيع / SIGNATURE',{bold:true,bg:'E9DFC9',align:'right'});
+      ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),receipt.approval_type==='owner_override'?'التصديق الإداري / OWNER APPROVAL':'التوقيع / SIGNATURE',{bold:true,bg:'E9DFC9',align:'right'});
       ws.mergeCells(row,3,row+3,5);
-      const signatureData=String(receipt.signature_png);
-      if(!signatureData.startsWith('data:image/png;base64,') || !/^[A-Za-z0-9+/]+={0,2}$/.test(signatureData.slice('data:image/png;base64,'.length))) throw new Error('Invalid PNG signature for order '+o.no);
-      const imageId=wb.addImage({base64:signatureData,extension:'png'});
-      ws.addImage(imageId,{tl:{col:2,row:row-1},br:{col:5,row:row+3},editAs:'oneCell'});
-      ws.mergeCells(row,6,row+3,8);put(ws.getCell(row,6),'توقيع المستلم محفوظ / SIGNATURE ON FILE',{size:9});
+      if(receipt.approval_type==='owner_override'){
+        put(ws.getCell(row,3),'تم التصديق إداريًا بواسطة '+receipt.approver_name+' — لا يمثل توقيع المستلم',{size:10,bold:true,color:'8A4B08',bg:'FFF1D6'});
+      }else{
+        const signatureData=String(receipt.signature_png);
+        if(!signatureData.startsWith('data:image/png;base64,') || !/^[A-Za-z0-9+/]+={0,2}$/.test(signatureData.slice('data:image/png;base64,'.length))) throw new Error('Invalid PNG signature for order '+o.no);
+        const imageId=wb.addImage({base64:signatureData,extension:'png'});
+        ws.addImage(imageId,{tl:{col:2,row:row-1},br:{col:5,row:row+3},editAs:'oneCell'});
+      }
+      ws.mergeCells(row,6,row+3,8);put(ws.getCell(row,6),receipt.approval_type==='owner_override'?'اعتماد الإدارة / MANAGEMENT APPROVAL':'توقيع المستلم محفوظ / SIGNATURE ON FILE',{size:9});
       ws.getRow(row).height=23;ws.getRow(row+1).height=23;ws.getRow(row+2).height=23;ws.getRow(row+3).height=23;
       row+=5;
       ws.mergeCells(row,1,row,8);put(ws.getCell(row,1),'— نهاية تأكيد الطلب / END OF RECEIPT '+o.no+' —',{size:9,color:'697586'});
