@@ -93,7 +93,7 @@ async function generateReceiptWorkbook(deliveries, ctx, receipts) {
       const receipt=o.receipt;
       const byId=new Map(receipt.items.map(x=>[Number(x.id),x]));
       ws.mergeCells(row,1,row,8);
-      put(ws.getCell(row,1),'الطلب / ORDER: '+o.no+'    |    المستلم / RECEIVED BY: '+receipt.recipient_name+'    |    الوقت / CONFIRMED: '+new Date(receipt.confirmed_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),{bold:true,color:'FFFFFF',bg:'0B5C7A',align:'right'});
+      put(ws.getCell(row,1),'الطلب / ORDER: '+o.no+'    |    '+(receipt.approval_type==='owner_override'?'تصديق إداري / OWNER APPROVAL: '+receipt.approver_name:'المستلم / RECEIVED BY: '+receipt.recipient_name)+'    |    الوقت / CONFIRMED: '+new Date(receipt.confirmed_at||receipt.approved_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),{bold:true,color:'FFFFFF',bg:'0B5C7A',align:'right'});
       ws.getRow(row).height=31; row++;
       ['#','الصنف بالعربية','ITEM NAME','المطلوب / REQUESTED','المصروف / ISSUED','المستلم / RECEIVED','الوحدة / UNIT','القسم / DEPARTMENT'].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bold:true,color:'FFFFFF',bg:'C6A15B'}));
       row++;
@@ -104,9 +104,9 @@ async function generateReceiptWorkbook(deliveries, ctx, receipts) {
         [n++,actual.name_ar||line.ar,actual.name_en||line.en,actual.requested,actual.issued,actual.received,actual.unit||line.unit||'—',o.dept].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bg:row%2?'F5F8FA':'FFFFFF',bold:i===5}));
         row++;
       }
-      ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),'اسم المستلم / RECIPIENT',{bold:true,bg:'E9DFC9',align:'right'});
+      ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),receipt.approval_type==='owner_override'?'المصدّق / APPROVED BY':'اسم المستلم / RECIPIENT',{bold:true,bg:'E9DFC9',align:'right'});
       ws.mergeCells(row,3,row,5);put(ws.getCell(row,3),receipt.approval_type==='owner_override'?receipt.approver_name:receipt.recipient_name,{bold:true});
-      ws.mergeCells(row,6,row,8);put(ws.getCell(row,6),'تاريخ ووقت الاستلام / RECEIVED AT: '+new Date(receipt.confirmed_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),{size:9});
+      ws.mergeCells(row,6,row,8);put(ws.getCell(row,6),'تاريخ ووقت الاستلام / RECEIVED AT: '+new Date(receipt.confirmed_at||receipt.approved_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),{size:9});
       row++;
       ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),receipt.approval_type==='owner_override'?'التصديق الإداري / OWNER APPROVAL':'التوقيع / SIGNATURE',{bold:true,bg:'E9DFC9',align:'right'});
       ws.mergeCells(row,3,row+3,5);
