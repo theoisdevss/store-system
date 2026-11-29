@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       const hotel = String(me.hotel_code || "").toUpperCase();
       const [orders, signed, approved, catalog] = await Promise.all([
         admin.from("orders").select("id,code,dept,no,created_at,hotel,receipt_token_hash,received_at,received_by")
-          .eq("kind","final").eq("hotel",hotel).not("receipt_token_hash","is",null)
+          .eq("kind","final").eq("hotel",hotel)
           .is("received_at",null).order("created_at",{ascending:false}).limit(500),
         admin.from("receipt_confirmations").select("order_id").eq("hotel_code",hotel).limit(2000),
         admin.from("receipt_approvals").select("order_id").eq("hotel_code",hotel).limit(2000),
@@ -149,7 +149,7 @@ Deno.serve(async (req: Request) => {
       const {data:order,error:orderError}=await admin.from("orders")
         .select("id,code,dept,no,hotel,kind,receipt_token_hash,received_at")
         .eq("id",orderId).eq("kind","final").single();
-      if(orderError||!order||!order.receipt_token_hash||order.received_at)
+      if(orderError||!order||order.received_at)
         return respond({error:"Order is not awaiting receipt approval"},409);
       const {data:existing}=await admin.from("receipt_confirmations").select("id").eq("order_id",orderId).maybeSingle();
       const {data:override}=await admin.from("receipt_approvals").select("id").eq("order_id",orderId).maybeSingle();
