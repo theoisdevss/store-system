@@ -130,11 +130,13 @@ async function sendOne(d,to,cc,hotelName){
 
 async function sendBatch(group, to, cc, hotelName, ctx){
  const hotelCode=group[0]?.hotel;
- const receiptRows=await rest('receipt_confirmations?select=hotel_code,order_no,department,recipient_name,confirmed_at,items,signature_png&hotel_code=eq.'+enc(hotelCode)+'&order=confirmed_at.desc&limit=5000');
+ const [receiptRows,approvalRows]=await Promise.all([
+  rest('receipt_confirmations?select=hotel_code,order_no,department,recipient_name,confirmed_at,items,signature_png&hotel_code=eq.'+enc(hotelCode)+'&order=confirmed_at.desc&limit=5000'),
+  rest('receipt_approvals?select=hotel_code,order_no,department,approver_name,approved_at,items,approval_type,note&hotel_code=eq.'+enc(hotelCode)+'&order=approved_at.desc&limit=5000')
+ ]);
  const receiptMap=new Map();
- for(const r of receiptRows||[]){
-  if(r.signature_png&&Array.isArray(r.items)&&!receiptMap.has(String(r.order_no)))receiptMap.set(String(r.order_no),r);
- }
+ for(const r of receiptRows||[])if(r.signature_png&&Array.isArray(r.items)&&!receiptMap.has(String(r.order_no)))receiptMap.set(String(r.order_no),r);
+ for(const r of approvalRows||[])if(Array.isArray(r.items)&&r.approver_name&&!receiptMap.has(String(r.order_no)))receiptMap.set(String(r.order_no),r);
  const {eligible,waiting}=signedOnly(group,receiptMap);
  if(waiting.length)console.log('Waiting for recipient signature; approved orders remain unsent: '+waiting.map(d=>d.no).join(', '));
  group=eligible;
