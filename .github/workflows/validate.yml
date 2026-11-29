@@ -56,6 +56,27 @@ jobs:
           new Function(html.slice(start + 8, end));
           console.log('Worker portal JavaScript syntax OK');
           NODE
+      - name: Check receipt log syntax and owner approval boundary
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const html = fs.readFileSync('receipt-log.html', 'utf8');
+          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(m => m[1]);
+          const script = scripts.find(s => s.includes('async function loadPending'));
+          assert.ok(script, 'Receipt log app script not found');
+          new Function(script);
+          const edge = fs.readFileSync('supabase/functions/sbfenv/index.ts', 'utf8');
+          const pending = edge.indexOf('if (action === "receipt_pending")');
+          const ownerGate = edge.indexOf('if (user.id !== OWNER');
+          const approve = edge.indexOf('if (action === "receipt_owner_approve")');
+          assert.ok(pending > 0 && pending < ownerGate, 'Pending queue must be hotel-scoped and permission-gated');
+          assert.ok(approve > ownerGate, 'Owner approval must remain behind owner-only gate');
+          assert.ok(edge.includes('received.get(x.id)>x.issued') === false, 'Use submitted quantity validation');
+          assert.ok(edge.includes('receipt_approvals'));
+          assert.ok(html.includes('receipt_owner_approve') && html.includes('data-approve'));
+          console.log('Receipt log syntax and approval access guards OK');
+          NODE
       - name: Check monitoring module JavaScript syntax
         run: node --check monitor.js
       - name: Check backup module JavaScript syntax
