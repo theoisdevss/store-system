@@ -69,6 +69,25 @@ Deno.serve(async (req: Request) => {
     }
 
 
+
+    if (action === "receipt_history") {
+      const { data: me, error: meError } = await admin.from("app_users")
+        .select("hotel_code,is_active,is_paralyzed,permissions")
+        .eq("auth_user_id", user.id).maybeSingle();
+      if (meError || !me || !me.is_active || me.is_paralyzed ||
+          me.permissions?.orders?.read !== true) return respond({ error: "Receipt access denied" }, 403);
+      const hotel = String(me.hotel_code || "").toUpperCase();
+      const [signed, approved] = await Promise.all([
+        admin.from("receipt_confirmations").select("id,order_id,hotel_code,order_no,department,recipient_name,confirmed_at,items,signature_png")
+          .eq("hotel_code",hotel).order("confirmed_at",{ascending:false}).limit(2000),
+        admin.from("receipt_approvals").select("id,order_id,hotel_code,order_no,department,approver_name,approved_at,items,note,approval_type")
+          .eq("hotel_code",hotel).order("approved_at",{ascending:false}).limit(2000),
+      ]);
+      if (signed.error) throw signed.error;
+      if (approved.error) throw approved.error;
+      return respond({hotel,signed:signed.data||[],approved:approved.data||[]});
+    }
+
     if (action === "receipt_pending") {
       const { data: me, error: meError } = await admin.from("app_users")
         .select("id,username,hotel_code,is_active,is_paralyzed,permissions")
