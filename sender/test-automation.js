@@ -37,5 +37,7 @@ assert.match(receiptLog, /x\.recipient_name/);
 assert.match(receiptLog, /x\.signature_png/);
 assert.match(receiptLog, /receipt_owner_approve/);
 assert.match(receiptLog, /receipt_pending/);
+assert.match(receiptLog, /receipt_history/);
+assert.match(receiptLog, /approval_type/);
 assert.match(receiptLog, /data-approve/);
 console.log('Automation tests passed: Tripoli 16:00 schedule gate, mandatory named signatures, finger-drawn signature submission, and named signed-receipt log.');
