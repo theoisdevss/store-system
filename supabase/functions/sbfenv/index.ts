@@ -68,6 +68,38 @@ Deno.serve(async (req: Request) => {
       return respond({ ok: true });
     }
 
+
+    if (action === "receipt_pending") {
+      const { data: me, error: meError } = await admin.from("app_users")
+        .select("id,username,hotel_code,is_active,is_paralyzed,permissions")
+        .eq("auth_user_id", user.id).maybeSingle();
+      if (meError || !me || !me.is_active || me.is_paralyzed ||
+          me.permissions?.orders?.read !== true) return respond({ error: "Receipt access denied" }, 403);
+      const hotel = String(me.hotel_code || "").toUpperCase();
+      const [orders, signed, approved, catalog] = await Promise.all([
+        admin.from("orders").select("id,code,dept,no,created_at,hotel,receipt_token_hash,received_at,received_by")
+          .eq("kind","final").eq("hotel",hotel).not("receipt_token_hash","is",null)
+          .is("received_at",null).order("created_at",{ascending:false}).limit(500),
+        admin.from("receipt_confirmations").select("order_id").eq("hotel_code",hotel).limit(2000),
+        admin.from("receipt_approvals").select("order_id").eq("hotel_code",hotel).limit(2000),
+        admin.from("items").select("id,ar,en").limit(5000),
+      ]);
+      for (const x of [orders,signed,approved,catalog]) if (x.error) throw x.error;
+      const done = new Set([...(signed.data||[]),...(approved.data||[])].map(x=>Number(x.order_id)));
+      const names = new Map((catalog.data||[]).map(x=>[Number(x.id),x]));
+      const pending = (orders.data||[]).filter(o=>!done.has(Number(o.id))).map(o=>{
+        const fields=String(o.code||"").split("|");
+        const items=String(fields[6]||"").split(",").filter(Boolean).map(line=>{
+          const p=line.split(":"); const id=Number(p[0]);
+          if(!Number.isSafeInteger(id)||id<=0) return null;
+          const item=names.get(id)||{};
+          return {id,name_ar:item.ar||("صنف "+id),name_en:item.en||"",requested:Number(p[1]),issued:Number(p[2]),unit:p[3]||""};
+        }).filter(Boolean);
+        return {id:o.id,order_no:o.no,department:fields[7]||o.dept,created_at:o.created_at,items};
+      }).filter(o=>o.items.length);
+      return respond({hotel,pending});
+    }
+
     if (user.id !== OWNER || user.email?.toLowerCase() !== "mhmdbwft09@gmail.com") {
       return respond({ error: "Owner access only" }, 403);
     }
@@ -107,6 +139,44 @@ Deno.serve(async (req: Request) => {
     }
 
 
+
+
+    if (action === "receipt_owner_approve") {
+      if (user.id !== OWNER || user.email?.toLowerCase() !== "mhmdbwft09@gmail.com")
+        return respond({ error: "Owner approval only" }, 403);
+      const orderId=Number(body.order_id), note=String(body.note||"").trim().slice(0,500);
+      if(!Number.isSafeInteger(orderId)||orderId<=0) return respond({error:"Invalid order"},400);
+      const {data:order,error:orderError}=await admin.from("orders")
+        .select("id,code,dept,no,hotel,kind,receipt_token_hash,received_at")
+        .eq("id",orderId).eq("kind","final").single();
+      if(orderError||!order||!order.receipt_token_hash||order.received_at)
+        return respond({error:"Order is not awaiting receipt approval"},409);
+      const {data:existing}=await admin.from("receipt_confirmations").select("id").eq("order_id",orderId).maybeSingle();
+      const {data:override}=await admin.from("receipt_approvals").select("id").eq("order_id",orderId).maybeSingle();
+      if(existing||override) return respond({error:"Receipt already confirmed or approved"},409);
+      const fields=String(order.code||"").split("|");
+      const raw=String(fields[6]||"").split(",").filter(Boolean).map(line=>{
+        const p=line.split(":");return {id:Number(p[0]),requested:Number(p[1]),issued:Number(p[2]),unit:p[3]||""};
+      });
+      if(!raw.length||raw.some(x=>!Number.isSafeInteger(x.id)||!Number.isFinite(x.requested)||!Number.isFinite(x.issued)))
+        return respond({error:"Invalid order items"},400);
+      if(!Array.isArray(body.items)||body.items.length!==raw.length) return respond({error:"Confirm every item"},400);
+      const submitted=new Map(body.items.map(x=>[Number(x.id),Number(x.received)]));
+      if(submitted.size!==raw.length||raw.some(x=>!submitted.has(x.id)||!Number.isFinite(submitted.get(x.id))||submitted.get(x.id)<0||submitted.get(x.id)>x.issued))
+        return respond({error:"Received quantities must be between zero and issued quantity"},400);
+      const {data:catalog}=await admin.from("items").select("id,ar,en").in("id",raw.map(x=>x.id));
+      const byId=new Map((catalog||[]).map(x=>[Number(x.id),x]));
+      const snapshot=raw.map(x=>{const n=byId.get(x.id)||{};return {...x,name_ar:n.ar||("صنف "+x.id),name_en:n.en||"",received:submitted.get(x.id)};});
+      const {data:me}=await admin.from("app_users").select("username,display_name").eq("auth_user_id",user.id).single();
+      const approver=String(me?.display_name||me?.username||"THEO").slice(0,80);
+      const {error:insertError}=await admin.from("receipt_approvals").insert({
+        order_id:order.id,hotel_code:order.hotel,order_no:order.no,department:fields[7]||order.dept,
+        approver_auth_user_id:user.id,approver_name:approver,items:snapshot,note,approval_type:"owner_override"
+      });
+      if(insertError) throw insertError;
+      await admin.from("orders").update({received_by:approver+" (owner approval)",received_at:new Date().toISOString()}).eq("id",order.id).is("received_at",null);
+      return respond({ok:true,approver,order_no:order.no});
+    }
 
     if (action === "backup_export") {
       // Explicit allowlist: credentials, hotel access keys, user accounts, app secrets,
