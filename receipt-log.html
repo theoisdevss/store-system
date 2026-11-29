@@ -21,13 +21,16 @@ td,th{text-align:start;padding:10px;border-bottom:1px solid var(--line);vertical
 details summary{cursor:pointer;color:var(--gold2);font-weight:700}
 .items{margin:8px 0;padding-inline-start:22px}.items li{margin:3px 0}
 .signature{max-width:190px;max-height:70px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:3px}
+.pendingCard{border:1px solid var(--line);border-radius:12px;padding:13px;margin:12px 0;background:#101113}.pendingHead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.qtyInput{width:95px}.dangerNote{color:#f0bd83}.tabActive{outline:2px solid var(--gold2)}
 @media(max-width:600px){body{padding:8px}.wrap{margin:8px auto}.panel{padding:11px}.hero{padding:15px}}
 </style></head><body><div class="wrap">
 <div id="login" class="panel"><div style="font-size:32px">✍️</div><h2 data-i18n="loginTitle">Receipt Confirmation Log</h2><p class="muted" data-i18n="loginHint">Sign in with an authorized hotel account.</p><input id="email" type="email" placeholder="Email" autocomplete="username"><input id="password" type="password" placeholder="Password" autocomplete="current-password"><button id="loginBtn" data-i18n="signIn">Sign in</button><button id="langToggle" class="secondary">العربية</button><div id="loginErr" class="error"></div></div>
 <div id="app" class="hidden"><header class="hero"><div class="row"><div><h1 data-i18n="title">Receipt Confirmation Log</h1><p data-i18n="subtitle">Complete audit trail of signed departmental receipts</p></div><button class="secondary" id="logout" data-i18n="logout">Log out</button></div></header>
 <section class="panel"><div class="row"><b id="hotelLabel">Hotel</b><span class="count" id="count">0 receipts</span><button class="secondary" id="refresh" data-i18n="refresh">Refresh</button><button id="export" data-i18n="export">Export CSV</button><button class="secondary" id="langToggleApp">العربية</button></div>
-<div class="row" style="margin-top:10px"><input id="search" type="search" placeholder="Search order, department, recipient or item"><input id="from" type="date" aria-label="From date"><input id="to" type="date" aria-label="To date"></div>
-<div id="status" class="muted" style="margin-top:8px">Loading…</div><div class="tableWrap" id="rows"></div></section></div></div>
+<div class="row" style="margin-top:10px"><button class="secondary" id="tabCompleted" data-i18n="completedTab">سجل الاستلامات</button><button class="secondary" id="tabPending" data-i18n="pendingTab">طلبات تنتظر الاستلام</button></div>
+<div id="completedPane"><div class="row" style="margin-top:10px"><input id="search" type="search" placeholder="Search order, department, recipient or item"><input id="from" type="date" aria-label="From date"><input id="to" type="date" aria-label="To date"></div>
+<div id="status" class="muted" style="margin-top:8px">Loading…</div><div class="tableWrap" id="rows"></div></div>
+<div id="pendingPane" class="hidden"><div class="muted" id="pendingStatus" style="margin-top:8px"></div><div id="pendingRows"></div></div></section></div></div>
 <script>
 const SB='https://xthhojjcblknukwgksxw.supabase.co';
 const KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh0aGhvampjYmxrbnVrd2drc3h3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ1MzA3NTEsImV4cCI6MjEwMDEwNjc1MX0.CDE76L1A6szBp9kYlZD3O1FtBl4CFuAseaRlEjk_Z98';
@@ -35,7 +38,7 @@ const T={
  en:{loginTitle:"Receipt Confirmation Log",loginHint:"Sign in with an authorized hotel account.",signIn:"Sign in",title:"Receipt Confirmation Log",subtitle:"Complete audit trail of signed departmental receipts",logout:"Log out",refresh:"Refresh",export:"Export CSV",search:"Search order, department, recipient or item",from:"From date",to:"To date",loading:"Loading receipt records…",loaded:"Receipt log updated",none:"No matching receipt records.",date:"Confirmed at",order:"Order",department:"Department",recipient:"Received by",items:"Received items",signature:"Signature",hotel:"Hotel",count:"receipts",requested:"Requested",issued:"Issued",received:"Received",permission:"You do not have permission to view receipt confirmations.",badAccount:"Account is inactive or not assigned to a hotel.",loginError:"Sign-in failed"},
  ar:{loginTitle:"سجل تأكيد الاستلام",loginHint:"سجّل الدخول بحساب مصرح له في الفندق.",signIn:"دخول",title:"سجل تأكيد الاستلام",subtitle:"سجل تدقيق كامل لتأكيدات استلام الأقسام الموقعة",logout:"خروج",refresh:"تحديث",export:"تصدير CSV",search:"ابحث برقم الطلب أو القسم أو المستلم أو الصنف",from:"من تاريخ",to:"إلى تاريخ",loading:"جارٍ تحميل سجلات الاستلام…",loaded:"تم تحديث سجل الاستلام",none:"لا توجد سجلات مطابقة.",date:"وقت التأكيد",order:"الطلب",department:"القسم",recipient:"المستلم",items:"الأصناف المستلمة",signature:"التوقيع",hotel:"الفندق",count:"عملية استلام",requested:"المطلوب",issued:"المصروف",received:"المستلم",permission:"لا تملك صلاحية عرض تأكيدات الاستلام.",badAccount:"الحساب غير نشط أو غير مرتبط بفندق.",loginError:"فشل تسجيل الدخول"}
 };
-let lang="en",session=null,user=null,HOTEL="",allRows=[];
+let lang="en",session=null,user=null,HOTEL="",allRows=[],pendingRows=[],IS_OWNER=false,currentTab="completed";
 const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const tr=k=>T[lang][k]||k;
 function applyLang(){
@@ -53,6 +56,7 @@ async function loadMyHotel(){
  const j=await r.json().catch(()=>({}));if(!r.ok||!j.user)throw Error(j.error||tr("badAccount"));
  if(!j.user.is_active||j.user.is_paralyzed)throw Error(tr("badAccount"));
  const p=j.user.permissions?.orders||{};if(p.read!==true)throw Error(tr("permission"));
+ IS_OWNER=user.id==="c7562642-7c60-461b-ac8c-dddcee41d22b";
  HOTEL=String(j.user.hotel_code||"").toUpperCase();if(window.applyHotelTheme)window.applyHotelTheme(HOTEL);if(!HOTEL)throw Error(tr("badAccount"));
 }
 async function load(){
@@ -79,7 +83,45 @@ function render(){
   return '<tr><td>'+new Date(x.confirmed_at).toLocaleString(lang==="ar"?"ar-LY":"en-GB")+'</td><td><b>'+esc(x.order_no)+'</b></td><td>'+esc(x.department)+'</td><td>'+esc(x.recipient_name)+'</td><td><details><summary>'+tr("items")+' ('+(x.items||[]).length+')</summary><ul class="items">'+list+'</ul></details></td><td><img class="signature" alt="Signature" src="'+esc(x.signature_png)+'"></td></tr>';
  }).join("")+'</tbody></table>':'<p class="muted">'+tr("none")+'</p>';
 }
-$("#loginBtn").onclick=async()=>{const b=$("#loginBtn");b.disabled=true;$("#loginErr").textContent="";try{await auth({email:$("#email").value.trim(),password:$("#password").value},"password");await loadMyHotel();$("#login").classList.add("hidden");$("#app").classList.remove("hidden");$("#hotelLabel").textContent=tr("hotel")+": "+HOTEL;await load()}catch(e){$("#loginErr").textContent=e.message}finally{b.disabled=false}};
+
+async function edgeAction(payload){
+ const r=await fetch(SB+"/functions/v1/sbfenv",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+session.access,"Content-Type":"application/json"},body:JSON.stringify(payload)});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Request failed");return j;
+}
+async function loadPending(){
+ $("#pendingStatus").textContent=lang==="ar"?"جارٍ تحميل الطلبات التي تنتظر الاستلام…":"Loading orders awaiting receipt…";
+ try{
+  const j=await edgeAction({action:"receipt_pending"});pendingRows=j.pending||[];
+  $("#pendingStatus").textContent=(lang==="ar"?"طلبات تنتظر الاستلام: ":"Orders awaiting receipt: ")+pendingRows.length;
+  renderPending();
+ }catch(e){$("#pendingStatus").textContent=e.message;$("#pendingStatus").className="error"}
+}
+function renderPending(){
+ const root=$("#pendingRows");if(!root)return;
+ if(!pendingRows.length){root.innerHTML='<p class="muted">'+(lang==="ar"?"لا توجد طلبات متوقفة على تأكيد الاستلام.":"No orders are waiting for receipt confirmation.")+'</p>';return;}
+ root.innerHTML=pendingRows.map(o=>{
+  const items=o.items.map(i=>'<tr><td>'+esc(lang==="ar"?(i.name_ar||i.name_en):(i.name_en||i.name_ar))+'</td><td>'+esc(i.requested)+'</td><td>'+esc(i.issued)+'</td><td><input class="qtyInput" type="number" min="0" max="'+esc(i.issued)+'" step="0.5" value="'+esc(i.issued)+'" data-order="'+esc(o.id)+'" data-item="'+esc(i.id)+'"></td></tr>').join("");
+  return '<section class="pendingCard"><div class="pendingHead"><b>'+esc(o.order_no)+'</b><b>'+esc(o.department)+'</b><span class="muted">'+new Date(o.created_at).toLocaleString(lang==="ar"?"ar-LY":"en-GB")+'</span></div><div class="tableWrap"><table style="min-width:600px"><thead><tr><th>'+ (lang==="ar"?"الصنف":"Item")+'</th><th>'+tr("requested")+'</th><th>'+tr("issued")+'</th><th>'+ (lang==="ar"?"الكمية المعتمدة":"Approved received")+'</th></tr></thead><tbody>'+items+'</tbody></table></div>'+(IS_OWNER?'<label class="muted">'+(lang==="ar"?"ملاحظة التصديق (اختياري)":"Approval note (optional)")+'<input type="text" maxlength="500" data-note="'+esc(o.id)+'" style="width:100%;margin-top:5px"></label><div class="row" style="margin-top:10px"><button data-approve="'+esc(o.id)+'">'+(lang==="ar"?"تصديق واعتماد الاستلام":"Approve receipt")+'</button></div>':'<p class="dangerNote">'+(lang==="ar"?"بانتظار توقيع صاحب القسم عبر رابط QR، أو تصديق المالك.":"Waiting for department recipient QR signature or owner approval.")+'</p>')+'</section>';
+ }).join("");
+}
+async function approvePending(id){
+ const order=pendingRows.find(x=>String(x.id)===String(id));if(!order)return;
+ if(!confirm((lang==="ar"?"هل تؤكد اعتماد الكميات المعروضة للطلب ":"Approve the displayed received quantities for ")+order.order_no+"؟"))return;
+ const items=order.items.map(i=>({id:i.id,received:Number(document.querySelector('[data-order="'+id+'"][data-item="'+i.id+'"]')?.value)}));
+ if(items.some(x=>!Number.isFinite(x.received)||x.received<0))return alert(lang==="ar"?"راجع الكميات المدخلة.":"Check the entered quantities.");
+ const note=document.querySelector('[data-note="'+id+'"]')?.value||"";
+ try{await edgeAction({action:"receipt_owner_approve",order_id:Number(id),items,note});alert(lang==="ar"?"تم التصديق وتوثيق اسمك ووقت الاعتماد.":"Approved. Your name and approval time were recorded.");await Promise.all([loadPending(),load()]);}
+ catch(e){alert(e.message)}
+}
+$("#pendingRows").addEventListener("click",e=>{const b=e.target.closest("[data-approve]");if(b)approvePending(b.dataset.approve)});
+function setTab(tab){
+ currentTab=tab;$("#completedPane").classList.toggle("hidden",tab!=="completed");$("#pendingPane").classList.toggle("hidden",tab!=="pending");
+ $("#tabCompleted").classList.toggle("tabActive",tab==="completed");$("#tabPending").classList.toggle("tabActive",tab==="pending");
+ if(tab==="pending")loadPending();
+}
+$("#tabCompleted").onclick=()=>setTab("completed");$("#tabPending").onclick=()=>setTab("pending");
+
+$("#loginBtn").onclick=async()=>{const b=$("#loginBtn");b.disabled=true;$("#loginErr").textContent="";try{await auth({email:$("#email").value.trim(),password:$("#password").value},"password");await loadMyHotel();$("#login").classList.add("hidden");$("#app").classList.remove("hidden");$("#hotelLabel").textContent=tr("hotel")+": "+HOTEL;$("#tabPending").classList.toggle("hidden",!IS_OWNER);await load()}catch(e){$("#loginErr").textContent=e.message}finally{b.disabled=false}};
 $("#password").onkeydown=e=>{if(e.key==="Enter")$("#loginBtn").click()};
 $("#refresh").onclick=load;["search","from","to"].forEach(id=>$("#"+id).addEventListener("input",render));
 $("#export").onclick=()=>{
@@ -89,5 +131,6 @@ $("#export").onclick=()=>{
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="receipt-confirmations-"+HOTEL+".csv";a.click();URL.revokeObjectURL(a.href);
 };
 $("#logout").onclick=()=>{session=null;user=null;allRows=[];$("#app").classList.add("hidden");$("#login").classList.remove("hidden");$("#password").value=""};
+T.en.completedTab="Completed receipts";T.en.pendingTab="Awaiting receipt";T.en.requested="Requested";T.en.issued="Issued";T.ar.completedTab="سجل الاستلامات";T.ar.pendingTab="طلبات تنتظر الاستلام";T.ar.requested="المطلوب";T.ar.issued="المصروف";
 applyLang();
 </script></body></html>
