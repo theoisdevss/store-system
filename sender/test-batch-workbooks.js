@@ -9,10 +9,11 @@ const {generateBatchWorkbooks,generateReceiptWorkbook}=require('./batch-workbook
  const rows=[
   base('a','Restaurant','R-1','EBR1F|R|R-1|261123|1|hash|1:5:3:كيلو|Restaurant||'),
   base('b','Restaurant','R-2','EBR1F|R|R-2|261123|1|hash|1:2:2:كيلو|Restaurant||'),
-  base('c','Housekeeping','H-1','EBR1F|H|H-1|261123|1|hash|2:1:1:قطعة|Housekeeping||')
+  base('c','Housekeeping','H-1','EBR1F|H|H-1|261123|1|hash|2:1:1:قطعة|Housekeeping||'),
+  base('d','Restaurant','R-3','EBR1F|R|R-3|261123|1|hash|1:4:4:كيلو|Restaurant||')
  ];
  const out=await generateBatchWorkbooks(rows,ctx);
- assert.equal(out.orders,3);
+ assert.equal(out.orders,4);
  assert.deepEqual(new Set(out.departments),new Set(['Restaurant','Housekeeping']));
  const issue=new ExcelJS.Workbook();await issue.xlsx.load(out.issue);
  assert.equal(issue.worksheets.length,2);
@@ -27,7 +28,8 @@ const {generateBatchWorkbooks,generateReceiptWorkbook}=require('./batch-workbook
  const receipts=new Map([
   ['R-1',{recipient_name:'Chef One',confirmed_at:'2026-11-28T10:30:00Z',items:[{id:1,requested:5,issued:3,received:2,unit:'كيلو'}],signature_png:'data:image/png;base64,'+png}],
   ['R-2',{recipient_name:'Chef Two',confirmed_at:'2026-11-28T10:35:00Z',items:[{id:1,requested:2,issued:2,received:2,unit:'كيلو'}],signature_png:'data:image/png;base64,'+png}],
-  ['H-1',{recipient_name:'Housekeeper',confirmed_at:'2026-11-28T10:40:00Z',items:[{id:2,requested:1,issued:1,received:1,unit:'قطعة'}],signature_png:'data:image/png;base64,'+png}]
+  ['H-1',{recipient_name:'Housekeeper',confirmed_at:'2026-11-28T10:40:00Z',items:[{id:2,requested:1,issued:1,received:1,unit:'قطعة'}],signature_png:'data:image/png;base64,'+png}],
+  ['R-3',{approval_type:'owner_override',approver_name:'THEO',approved_at:'2026-11-28T10:45:00Z',items:[{id:1,name_ar:'أرز',name_en:'Rice',requested:4,issued:4,received:3,unit:'كيلو'}],note:'short delivery'}]
  ]);
  const receiptBuf=await generateReceiptWorkbook(rows,ctx,receipts);
  const receiptWb=new ExcelJS.Workbook();await receiptWb.xlsx.load(receiptBuf);
@@ -35,5 +37,8 @@ const {generateBatchWorkbooks,generateReceiptWorkbook}=require('./batch-workbook
  assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F6').value,2);
  assert.equal(receiptWb.getWorksheet('Restaurant').getImages().length,2,'one signature image per order');
  assert.equal(receiptWb.getWorksheet('Housekeeping').getCell('C6').value,'Milk');
+ assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F12').value,3);
+ assert.ok(receiptWb.getWorksheet('Restaurant').getCell('C12').value.includes('THEO'));
+ assert.equal(receiptWb.getWorksheet('Restaurant').getImages().length,2,'owner approval must not create a fake signature image');
  console.log('Batch workbook tests passed: three files, one worksheet per department, orders grouped by department.');
 })().catch(e=>{console.error(e);process.exit(1);});
