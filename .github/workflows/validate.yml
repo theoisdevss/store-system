@@ -75,6 +75,7 @@ jobs:
           assert.ok(edge.includes('submitted.get(x.id)>x.issued'), 'Owner approval cannot confirm more than issued');
           assert.ok(edge.includes('receipt_approvals'));
           assert.ok(html.includes('receipt_owner_approve') && html.includes('data-approve'));
+          assert.ok(edge.includes('if (action === "receipt_history")'), 'Receipt history must be hotel-scoped');
           console.log('Receipt log syntax and approval access guards OK');
           NODE
       - name: Check monitoring module JavaScript syntax
