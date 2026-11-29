@@ -121,7 +121,7 @@ function setTab(tab){
 }
 $("#tabCompleted").onclick=()=>setTab("completed");$("#tabPending").onclick=()=>setTab("pending");
 
-$("#loginBtn").onclick=async()=>{const b=$("#loginBtn");b.disabled=true;$("#loginErr").textContent="";try{await auth({email:$("#email").value.trim(),password:$("#password").value},"password");await loadMyHotel();$("#login").classList.add("hidden");$("#app").classList.remove("hidden");$("#hotelLabel").textContent=tr("hotel")+": "+HOTEL;$("#tabPending").classList.toggle("hidden",!IS_OWNER);await load()}catch(e){$("#loginErr").textContent=e.message}finally{b.disabled=false}};
+$("#loginBtn").onclick=async()=>{const b=$("#loginBtn");b.disabled=true;$("#loginErr").textContent="";try{await auth({email:$("#email").value.trim(),password:$("#password").value},"password");await loadMyHotel();$("#login").classList.add("hidden");$("#app").classList.remove("hidden");$("#hotelLabel").textContent=tr("hotel")+": "+HOTEL;await load()}catch(e){$("#loginErr").textContent=e.message}finally{b.disabled=false}};
 $("#password").onkeydown=e=>{if(e.key==="Enter")$("#loginBtn").click()};
 $("#refresh").onclick=load;["search","from","to"].forEach(id=>$("#"+id).addEventListener("input",render));
 $("#export").onclick=()=>{
