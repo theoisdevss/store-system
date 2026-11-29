@@ -62,7 +62,7 @@ jobs:
           const fs = require('node:fs');
           const assert = require('node:assert/strict');
           const html = fs.readFileSync('receipt-log.html', 'utf8');
-          const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)].map(m => m[1]);
+          const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
           const script = scripts.find(s => s.includes('async function loadPending'));
           assert.ok(script, 'Receipt log app script not found');
           new Function(script);
@@ -72,7 +72,7 @@ jobs:
           const approve = edge.indexOf('if (action === "receipt_owner_approve")');
           assert.ok(pending > 0 && pending < ownerGate, 'Pending queue must be hotel-scoped and permission-gated');
           assert.ok(approve > ownerGate, 'Owner approval must remain behind owner-only gate');
-          assert.ok(edge.includes('received.get(x.id)>x.issued') === false, 'Use submitted quantity validation');
+          assert.ok(edge.includes('submitted.get(x.id)>x.issued'), 'Owner approval cannot confirm more than issued');
           assert.ok(edge.includes('receipt_approvals'));
           assert.ok(html.includes('receipt_owner_approve') && html.includes('data-approve'));
           console.log('Receipt log syntax and approval access guards OK');
@@ -187,9 +187,9 @@ jobs:
           assert.ok(migrations.includes("key <> 'gh_dispatch'"));
           assert.ok(migrations.includes('GRANT EXECUTE ON FUNCTION public.hotel_log(text, text, text, text, text, text) TO service_role'));
           assert.ok(!/(service_role|sb_secret_)/i.test(dashboard + worker + admin));
-          assert.ok(edge.includes('authHeader.replace(/^Bearer\\s+/i'));
-          assert.ok(edge.includes('/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/'));
-          assert.ok(edge.includes('/\\s/.test(githubToken)'));
+          assert.ok(edge.includes('authHeader.replace(/^Bearer\s+/i'));
+          assert.ok(edge.includes('/^[^\s@]+@[^\s@]+\\.[^\s@]+$/'));
+          assert.ok(edge.includes('/\s/.test(githubToken)'));
           const tracked = execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split(/\r?\n/);
           assert.ok(!tracked.some(p => /(^|\/)\.env$/.test(p)), 'A real .env file must never be committed');
           console.log('Security regression guards OK');
