@@ -19,9 +19,10 @@ function atOrAfter(now, hhmm) {
 function signedOnly(orders, receiptMap) {
   const eligible = orders.filter(order => {
     const receipt = receiptMap.get(String(order.no));
-    return !!(receipt && receipt.signature_png &&
-      Array.isArray(receipt.items) && receipt.recipient_name &&
-      String(receipt.recipient_name).trim().length >= 2);
+    return !!(receipt && Array.isArray(receipt.items) && (
+      (receipt.signature_png && receipt.recipient_name && String(receipt.recipient_name).trim().length >= 2) ||
+      (receipt.approval_type === 'owner_override' && receipt.approver_name && String(receipt.approver_name).trim().length >= 2)
+    ));
   });
   const eligibleNos = new Set(eligible.map(order => String(order.no)));
   const waiting = orders.filter(order => !eligibleNos.has(String(order.no)));
