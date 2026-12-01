@@ -25,7 +25,7 @@ textarea{width:100%}
 .btn{padding:9px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-weight:700;cursor:pointer}
 .btn.alt{background:#fff;color:var(--ac);border:1px solid var(--ac)}
 .btn.ok{background:var(--ok)}
-.item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--ln)}
+.item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--ln)}.catalog-hint{margin:10px 0 2px;color:var(--mut);font-size:13px;text-align:center}
 .item .nm{flex:1}.item small{color:var(--mut)}
 .q{display:flex;align-items:center;gap:6px}
 .q button{width:34px;height:34px;border:1px solid var(--ln);border-radius:8px;background:#f4f7f9;font-size:20px;line-height:1}
@@ -606,8 +606,12 @@ $('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);$('#t3').onclick=()=>tab
 /* ---------- طلب القسم ---------- */
 function renderList(){
  const s=$('#srch').value.trim();
- $('#list').innerHTML=cat.map((c,i)=>({c,id:i+1})).filter(x=>!s||(x.c.n+' '+x.c.u).toLowerCase().includes(s.toLowerCase())).map(x=>
+ const matches=cat.map((c,i)=>({c,id:i+1})).filter(x=>!s||(x.c.n+' '+x.c.u).toLowerCase().includes(s.toLowerCase()));
+ const shown=s?matches:matches.slice(0,10);
+ $('#list').innerHTML=shown.map(x=>
   `<div class="item"><div class="nm">${escHtml(x.c.n)} <small>${escHtml(x.c.u)}</small> ${x.c.sku?`<small dir="ltr">SKU: ${escHtml(x.c.sku)}</small>`:''}</div><label class="q">${LANG==='en'?'Unit':'الوحدة'} <select data-unit="${x.id}">${['قطعة','حزمة','كيلو','صندوق'].map(v=>`<option value="${v}" ${(u[x.id]||'قطعة')===v?'selected':''}>${unitLabel(v)}</option>`).join('')}</select></label><div class="q"><button data-i="${x.id}" data-d="-1">−</button><input type="number" inputmode="decimal" min="0" step="0.5" data-qi="${x.id}" value="${q[x.id]||0}"><button data-i="${x.id}" data-d="1">+</button></div></div>`).join('')||'<p>لا يوجد صنف بهذا الاسم / No matching item</p>';
+ const hint=!s? (LANG==='en'?'<p class="catalog-hint">Showing the first 10 items. Search to find the rest.</p>':'<p class="catalog-hint">يعرض أول 10 أصناف فقط — ابحث عن اسم الصنف لعرض باقي الأصناف.</p>') : (LANG==='en'?'<p class="catalog-hint">Found '+matches.length+' matching items.</p>':'<p class="catalog-hint">عدد الأصناف المطابقة: '+matches.length+'</p>');
+ $('#list').insertAdjacentHTML('beforeend',hint);
  const n=Object.values(q).filter(v=>v>0).length;$('#cnt').textContent=n?n+' صنف مختار / selected':'';
 }
 function cntOnly(){const n=Object.values(q).filter(v=>v>0).length;$('#cnt').textContent=n?n+' صنف مختار / selected':''}
