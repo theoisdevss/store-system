@@ -544,7 +544,7 @@ const HK=(()=>{try{const u=new URL(location.href);const parts=u.pathname.split('
 if(window.applyHotelTheme)window.applyHotelTheme(HK);
 let HNAME=LS('hname')||'',INVALID=!HK;
 const rpc=(fn,args)=>fetch(SB_URL+'/functions/v1/hotel-portal',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({action:fn,...args}),cache:'no-store'});
-let cat=[],q={},o=null,last='',FINAL_SAVING=false;
+let cat=[],q={},u={},o=null,last='',FINAL_SAVING=false;
 const BASE_N=DEF.split('\n').filter(Boolean).length;
 const item=id=>(o&&o.names&&o.names[id])||cat[id-1]||{n:'صنف '+id+' (غير موجود في القائمة / not in list)',u:''};
 const cn=t=>String(t).replace(/[|;~]/g,' ');
@@ -559,12 +559,13 @@ $('#t1').onclick=()=>tab(1);$('#t2').onclick=()=>tab(2);$('#t3').onclick=()=>tab
 function renderList(){
  const s=$('#srch').value.trim();
  $('#list').innerHTML=cat.map((c,i)=>({c,id:i+1})).filter(x=>!s||(x.c.n+' '+x.c.u).toLowerCase().includes(s.toLowerCase())).map(x=>
-  `<div class="item"><div class="nm">${escHtml(x.c.n)} <small>${escHtml(x.c.u)}</small> ${x.c.sku?`<small dir="ltr">SKU: ${escHtml(x.c.sku)}</small>`:''}</div><div class="q"><button data-i="${x.id}" data-d="-1">−</button><input type="number" inputmode="numeric" min="0" step="1" data-qi="${x.id}" value="${q[x.id]||0}"><button data-i="${x.id}" data-d="1">+</button></div></div>`).join('')||'<p>لا يوجد صنف بهذا الاسم / No matching item</p>';
+  `<div class="item"><div class="nm">${escHtml(x.c.n)} <small>${escHtml(x.c.u)}</small> ${x.c.sku?`<small dir="ltr">SKU: ${escHtml(x.c.sku)}</small>`:''}</div><label class="q">${LANG==='en'?'Unit':'الوحدة'} <select data-unit="${x.id}">${['قطعة','حزمة','كيلو','صندوق'].map(v=>`<option value="${v}" ${(u[x.id]||'قطعة')===v?'selected':''}>${unitLabel(v)}</option>`).join('')}</select></label><div class="q"><button data-i="${x.id}" data-d="-1">−</button><input type="number" inputmode="decimal" min="0" step="0.5" data-qi="${x.id}" value="${q[x.id]||0}"><button data-i="${x.id}" data-d="1">+</button></div></div>`).join('')||'<p>لا يوجد صنف بهذا الاسم / No matching item</p>';
  const n=Object.values(q).filter(v=>v>0).length;$('#cnt').textContent=n?n+' صنف مختار / selected':'';
 }
 function cntOnly(){const n=Object.values(q).filter(v=>v>0).length;$('#cnt').textContent=n?n+' صنف مختار / selected':''}
 $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;q[i]=Math.max(0,(q[i]||0)+ +b.dataset.d);renderList()};
 $('#list').oninput=e=>{const t=e.target;if(!t.dataset.qi)return;q[t.dataset.qi]=Math.max(0,+t.value||0);cntOnly()};
+$('#list').onchange=e=>{const t=e.target;if(t.dataset.unit)u[t.dataset.unit]=t.value};
 $('#list').onchange=e=>{const t=e.target;if(!t.dataset.qi)return;t.value=q[t.dataset.qi]||0};
 $('#srch').oninput=renderList;
 $('#clr').onclick=()=>{q={};renderList();$('#sheetWrap').hidden=true};
@@ -649,12 +650,12 @@ async function makeSheet(){if(!chk())return;
  const ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
  const dept=$('#dept').value,parts=[],PG=30;
  for(let i=0;i<ids.length;i+=PG)parts.push(ids.slice(i,i+PG));
- const codes=parts.map((p,i)=>['EBR1',dept,no,ds,(i+1)+'/'+parts.length,hash(),p.map(k=>k+':'+q[k]).join(','),D[dept],p.filter(k=>k>BASE_N&&cat[k-1]).map(k=>k+'~'+cn(cat[k-1].n)+'~'+cn(cat[k-1].u)).join(';')].join('|'));
+ const codes=parts.map((p,i)=>['EBR1',dept,no,ds,(i+1)+'/'+parts.length,hash(),p.map(k=>k+':'+q[k]+':'+(u[k]||'قطعة')).join(','),D[dept],p.filter(k=>k>BASE_N&&cat[k-1]).map(k=>k+'~'+cn(cat[k-1].n)+'~'+cn(cat[k-1].u)).join(';')].join('|'));
  const dt=`20${ds.slice(0,2)}-${ds.slice(2,4)}-${ds.slice(4)}`;
  logOrder('request',codes);
  const pages=parts.map((p,i)=>{
   const g=qrcode(0,'M');g.addData(codes[i]);g.make();
-  const rows=p.map((k,j)=>`<tr><td>${i*PG+j+1}</td><td>${escHtml(cat[k-1].n)}</td><td>${escHtml(cat[k-1].u)}</td><td>${q[k]}</td><td></td></tr>`).join('');
+  const rows=p.map((k,j)=>`<tr><td>${i*PG+j+1}</td><td>${escHtml(cat[k-1].n)}</td><td>${escHtml(cat[k-1].u)}</td><td>${q[k]}</td><td>${escHtml(u[k]||'قطعة')}</td></tr>`).join('');
   return `<div class="pg"><h2 style="margin:6px 0">طلب صرف / Issue Request — ${escHtml(D[dept])}</h2><p>رقم الطلب / Order No.: <b>${escHtml(no)}</b> &nbsp; التاريخ / Date: <b>${dt}</b> &nbsp; ورقة / Sheet: <b>${i+1} / ${parts.length}</b></p><table><tr><th>#</th><th>الصنف</th><th>Item</th><th>المطلوب<br>Qty</th><th>المصروف<br>Issued</th></tr>${rows}</table><div class="qrs"><figure>${g.createSvgTag({cellSize:4,margin:2,scalable:true})}<code class="np">${escHtml(codes[i])}</code><button class="btn alt np" data-copy="${i}">نسخ الكود / Copy code</button></figure></div><div class="sig"><div>توقيع مقدّم الطلب / Requested by</div><div>توقيع أمين المخزن / Storekeeper</div></div><div class="credit">${CREDIT}</div></div>`}).join('');
  const w=$('#sheetWrap');w.hidden=false;w.dataset.codes=JSON.stringify(codes);
  w.innerHTML=`<hr class="np">${pages}<div class="row np" style="margin-top:12px"><button class="btn ok" onclick="print()">طباعة / Print (${parts.length} ${parts.length>1?'أوراق / sheets':'ورقة / sheet'})</button></div>`;
@@ -686,8 +687,8 @@ function ingest(txt){if(!chk())return;
     if(!m)return toast('كمية صنف غير صالحة / Invalid item quantity');
     const id=+m[1],req=+m[2],iss=+m[3];if(!Number.isSafeInteger(id)||id<=0||req<=0||iss<0||iss>req||seen.has(id))return toast('الكميات يجب أن تكون موجبة والمصروف لا يتجاوز المطلوب / Invalid quantities');seen.add(id);parsed[id]={req,iss,on:iss>0,unit:m[4]||''};
    }else{
-    const m=entry.match(/^([0-9]{1,10}):([0-9]{1,9}(?:\.[0-9]{1,3})?)$/);if(!m)return toast('كمية طلب غير صالحة / Invalid requested quantity');
-    const id=+m[1],qty=+m[2];if(!Number.isSafeInteger(id)||id<=0||qty<=0||seen.has(id))return toast('كمية الطلب يجب أن تكون أكبر من صفر / Requested quantity must be positive');seen.add(id);parsed[id]={req:qty,iss:qty,on:true,unit:''};
+    const m=entry.match(/^([0-9]{1,10}):([0-9]{1,9}(?:\.[0-9]{1,3})?)(?::([^,:|]{1,24}))?$/);if(!m)return toast('كمية طلب غير صالحة / Invalid requested quantity');
+    const id=+m[1],qty=+m[2];if(!Number.isSafeInteger(id)||id<=0||qty<=0||seen.has(id))return toast('كمية الطلب يجب أن تكون أكبر من صفر / Requested quantity must be positive');seen.add(id);parsed[id]={req:qty,iss:qty,on:true,unit:m[3]||'قطعة'};
    }
   }
   const nms=(fin?x9:x8)||'',names={};
