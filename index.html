@@ -565,8 +565,7 @@ function renderList(){
 function cntOnly(){const n=Object.values(q).filter(v=>v>0).length;$('#cnt').textContent=n?n+' صنف مختار / selected':''}
 $('#list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;q[i]=Math.max(0,(q[i]||0)+ +b.dataset.d);renderList()};
 $('#list').oninput=e=>{const t=e.target;if(!t.dataset.qi)return;q[t.dataset.qi]=Math.max(0,+t.value||0);cntOnly()};
-$('#list').onchange=e=>{const t=e.target;if(t.dataset.unit)u[t.dataset.unit]=t.value};
-$('#list').onchange=e=>{const t=e.target;if(!t.dataset.qi)return;t.value=q[t.dataset.qi]||0};
+$('#list').onchange=e=>{const t=e.target;if(t.dataset.unit){u[t.dataset.unit]=t.value;return}if(t.dataset.qi)t.value=q[t.dataset.qi]||0};
 $('#srch').oninput=renderList;
 $('#clr').onclick=()=>{q={};renderList();$('#sheetWrap').hidden=true};
 async function tr(t){const p=/[\u0600-\u06FF]/.test(t)?'ar|en':'en|ar';try{const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(t)+'&langpair='+p);const j=await r.json();return (j.responseData.translatedText||'').trim()}catch(e){return ''}}
