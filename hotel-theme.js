@@ -350,6 +350,37 @@
       html[data-hotel="EBR"] #cursorGlow {
         background:radial-gradient(circle,rgba(201,164,92,.17),rgba(201,164,92,.06) 36%,transparent 70%)!important;
       }
+      /* Enforce black-and-gold focus/hover states across every Ebreaze department */
+      html[data-hotel="EBR"] .item:hover,
+      html[data-hotel="EBR"] .item:focus,
+      html[data-hotel="EBR"] .item:focus-within,
+      html[data-hotel="EBR"] .item:active {
+        background:#100e09!important;
+        color:#f4f0e7!important;
+        border-color:#d7b66d!important;
+        box-shadow:0 0 0 1px #c9a45c55,0 0 0 3px #c9a45c20,0 0 20px #c9a45c2b!important;
+      }
+      html[data-hotel="EBR"] .item select:focus,
+      html[data-hotel="EBR"] .item input:focus,
+      html[data-hotel="EBR"] select:focus,
+      html[data-hotel="EBR"] input:focus,
+      html[data-hotel="EBR"] textarea:focus {
+        background:#050607!important;
+        color:#f4f0e7!important;
+        border-color:#efd18b!important;
+        outline:0!important;
+        box-shadow:0 0 0 2px #c9a45c35,0 0 12px #c9a45c35!important;
+      }
+      html[data-hotel="EBR"] .item:hover *,
+      html[data-hotel="EBR"] .item:focus-within * {
+        color:inherit;
+      }
+      html[data-hotel="EBR"] .item:hover .q button,
+      html[data-hotel="EBR"] .item:focus-within .q button {
+        background:linear-gradient(145deg,#b88d45,#efd18b)!important;
+        color:#17130b!important;
+        border-color:#d7b66d!important;
+      }
       /* Pure black + gold product rows and selection glow */
       html[data-hotel="EBR"] .item {
         background:#090a0c!important;
