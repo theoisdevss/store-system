@@ -108,6 +108,54 @@ summary{cursor:pointer;font-weight:800;color:#29465a}
 .qrs svg{max-width:100%;height:auto;aspect-ratio:1}
 code{border:1px solid var(--ln);border-radius:9px!important;background:#f5f7fa!important}
 .pg{border:1px solid var(--ln);border-radius:14px;padding:14px;background:#fff}
+/* Request sheet: match the Ebreaze dark interface on screen */
+html[data-hotel="EBR"] .pg{
+  background:linear-gradient(145deg,#191814 0%,#111214 100%)!important;
+  color:#f4f0e7!important;border:1px solid #69532e!important;
+  border-radius:16px!important;box-shadow:0 14px 34px #0008,0 0 0 1px #c9a45c12!important;
+}
+html[data-hotel="EBR"] .pg h2,
+html[data-hotel="EBR"] .pg b,
+html[data-hotel="EBR"] .pg strong{color:#efd18b!important}
+html[data-hotel="EBR"] .pg p,
+html[data-hotel="EBR"] .pg div,
+html[data-hotel="EBR"] .pg td{color:#f4f0e7!important}
+html[data-hotel="EBR"] .pg table{
+  background:#121314!important;border:1px solid #51452f!important;
+}
+html[data-hotel="EBR"] .pg th{
+  background:linear-gradient(120deg,#302719,#1b1915)!important;
+  color:#efd18b!important;border-bottom:1px solid #806536!important;
+}
+html[data-hotel="EBR"] .pg td{
+  background:#171819!important;color:#f4f0e7!important;
+  border-bottom:1px solid #39342a!important;
+}
+html[data-hotel="EBR"] .pg tr:nth-child(even) td{background:#202020!important}
+html[data-hotel="EBR"] .pg .qrs figure{
+  background:#0e0f10!important;border:1px solid #69532e!important;
+  box-shadow:0 8px 22px #0006!important;
+}
+html[data-hotel="EBR"] .pg code{
+  background:#090a0c!important;color:#f4f0e7!important;border-color:#51452f!important;
+}
+html[data-hotel="EBR"] .pg .sig div{border-color:#806536!important;color:#d8c9a8!important}
+html[data-hotel="EBR"] .pg .credit{color:#a99d86!important}
+/* Keep printed sheets clean, readable and ink-friendly */
+@media print{
+  html[data-hotel] .pg,html[data-hotel] .pg *{
+    color:#111!important;text-shadow:none!important;box-shadow:none!important;
+  }
+  html[data-hotel] .pg{background:#fff!important;border:0!important;border-radius:0!important}
+  html[data-hotel] .pg table{background:#fff!important;border:1px solid #777!important}
+  html[data-hotel] .pg th{background:#eee!important;color:#111!important;border:1px solid #777!important}
+  html[data-hotel] .pg td{background:#fff!important;color:#111!important;border-bottom:1px solid #bbb!important}
+  html[data-hotel] .pg tr:nth-child(even) td{background:#f7f7f7!important}
+  html[data-hotel] .pg .qrs figure{background:#fff!important;border:1px solid #ddd!important}
+  html[data-hotel] .pg code{background:#fff!important;color:#111!important;border:1px solid #ddd!important}
+  html[data-hotel] .pg .sig div{border-color:#555!important;color:#111!important}
+  html[data-hotel] .pg .credit{color:#666!important}
+}
 .sig div{border-color:#cbd5df}
 .credit{color:#8491a1!important;padding:18px 10px!important}
 #toast{border-radius:13px!important;box-shadow:0 12px 30px #10182730;padding:12px 18px!important}
