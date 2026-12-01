@@ -39,8 +39,8 @@ const {generateBatchWorkbooks,generateReceiptWorkbook,generateReceiptAdjustmentW
  assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F7').value,4);
  assert.equal(receiptWb.getWorksheet('Restaurant').getImages().length,2,'one signature image per order');
  assert.equal(receiptWb.getWorksheet('Housekeeping').getCell('C6').value,'Milk');
- assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F28').value,3);
- assert.ok(receiptWb.getWorksheet('Restaurant').getCell('C29').value.includes('THEO'));
+ assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F29').value,3);
+ assert.ok(receiptWb.getWorksheet('Restaurant').getCell('C30').value.includes('THEO'));
  assert.equal(receiptWb.getWorksheet('Restaurant').getImages().length,2,'owner approval must not create a fake signature image');
  const auditBuf=await generateReceiptAdjustmentWorkbook(rows,[{order_no:'R-1',department:'Restaurant',recipient_name:'Chef One',action:'quantity_changed',item_id:1,item_name_ar:'أرز',item_name_en:'Rice',previous_quantity:3,new_quantity:2,unit:'كيلو',created_at:'2026-11-28T10:30:00Z'},{order_no:'R-1',department:'Restaurant',recipient_name:'Chef One',action:'item_added',item_name_ar:'ماء إضافي',item_name_en:'Extra Water',previous_quantity:0,new_quantity:4,unit:'حزمة',created_at:'2026-11-28T10:31:00Z'}]);
  const auditWb=new ExcelJS.Workbook();await auditWb.xlsx.load(auditBuf);
