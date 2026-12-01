@@ -104,6 +104,10 @@ async function generateReceiptWorkbook(deliveries, ctx, receipts) {
         [n++,actual.name_ar||line.ar,actual.name_en||line.en,actual.requested,actual.issued,actual.received,actual.unit||line.unit||'—',o.dept].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bg:row%2?'F5F8FA':'FFFFFF',bold:i===5}));
         row++;
       }
+      for(const actual of receipt.items.filter(x=>x.is_added===true)) {
+        [n++,actual.name_ar||actual.name_en,actual.name_en||actual.name_ar,0,0,actual.received,actual.unit||'—',o.dept].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bg:'FFF4E5',bold:i===5}));
+        row++;
+      }
       ws.mergeCells(row,1,row,2);put(ws.getCell(row,1),receipt.approval_type==='owner_override'?'المصدّق / APPROVED BY':'اسم المستلم / RECIPIENT',{bold:true,bg:'E9DFC9',align:'right'});
       ws.mergeCells(row,3,row,5);put(ws.getCell(row,3),receipt.approval_type==='owner_override'?receipt.approver_name:receipt.recipient_name,{bold:true});
       ws.mergeCells(row,6,row,8);put(ws.getCell(row,6),'تاريخ ووقت الاستلام / RECEIVED AT: '+new Date(receipt.confirmed_at||receipt.approved_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),{size:9});
@@ -129,4 +133,27 @@ async function generateReceiptWorkbook(deliveries, ctx, receipts) {
   const buffer=await wb.xlsx.writeBuffer();
   return Buffer.from(buffer);
 }
-module.exports={generateBatchWorkbooks,generateReceiptWorkbook};
+
+async function generateReceiptAdjustmentWorkbook(deliveries, adjustments) {
+  const wb=new ExcelJS.Workbook();
+  wb.creator='Store System';
+  wb.subject='Receipt quantity changes and extra items audit';
+  wb.title='Receipt Adjustments';
+  const ws=wb.addWorksheet('Receipt Changes');
+  ws.columns=[{width:18},{width:20},{width:24},{width:24},{width:18},{width:28},{width:18},{width:18},{width:16},{width:22}];
+  title(ws,'Store System','سجل تعديلات الاستلام / RECEIPT ADJUSTMENT AUDIT',10);
+  ['رقم الطلب / ORDER','القسم / DEPARTMENT','اسم المستلم / RECIPIENT','نوع التعديل / ACTION','الصنف / ITEM','الكمية قبل / BEFORE','الكمية بعد / AFTER','الوحدة / UNIT','التاريخ / TIME','معرّف الصنف / ITEM ID'].forEach((v,i)=>put(ws.getCell(4,i+1),v,{bold:true,color:'FFFFFF',bg:'C6A15B'}));
+  const allowed=new Set(deliveries.map(d=>String(d.no)));
+  const rows=(adjustments||[]).filter(x=>allowed.has(String(x.order_no))).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  let row=5;
+  for(const x of rows){
+    const action=x.action==='item_added'?'صنف جديد مضاف / Added item':'تعديل كمية / Quantity changed';
+    [x.order_no,x.department,x.recipient_name,action,(x.item_name_ar||'')+(x.item_name_en?' / '+x.item_name_en:''),x.previous_quantity??'—',x.new_quantity,x.unit||'—',new Date(x.created_at).toLocaleString('en-GB',{timeZone:'Africa/Tripoli'}),x.item_id??'—'].forEach((v,i)=>put(ws.getCell(row,i+1),v,{bg:x.action==='item_added'?'FFF4E5':row%2?'F5F8FA':'FFFFFF',bold:i===6}));
+    row++;
+  }
+  if(!rows.length){ws.mergeCells(5,1,5,10);put(ws.getCell(5,1),'لا توجد تعديلات على الكميات أو أصناف إضافية / No receipt changes or added items',{size:11,bold:true,color:'697586'});}
+  ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(4,row-1),column:10}};
+  ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0};
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+module.exports={generateBatchWorkbooks,generateReceiptWorkbook,generateReceiptAdjustmentWorkbook};
