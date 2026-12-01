@@ -130,9 +130,10 @@ async function sendOne(d,to,cc,hotelName){
 
 async function sendBatch(group, to, cc, hotelName, ctx){
  const hotelCode=group[0]?.hotel;
- const [receiptRows,approvalRows]=await Promise.all([
+ const [receiptRows,approvalRows,adjustmentRows]=await Promise.all([
   rest('receipt_confirmations?select=hotel_code,order_no,department,recipient_name,confirmed_at,items,signature_png&hotel_code=eq.'+enc(hotelCode)+'&order=confirmed_at.desc&limit=5000'),
-  rest('receipt_approvals?select=hotel_code,order_no,department,approver_name,approved_at,items,approval_type,note&hotel_code=eq.'+enc(hotelCode)+'&order=approved_at.desc&limit=5000')
+  rest('receipt_approvals?select=hotel_code,order_no,department,approver_name,approved_at,items,approval_type,note&hotel_code=eq.'+enc(hotelCode)+'&order=approved_at.desc&limit=5000'),
+  rest('receipt_adjustments?select=order_no,department,recipient_name,action,item_id,item_name_ar,item_name_en,previous_quantity,new_quantity,unit,created_at&hotel_code=eq.'+enc(hotelCode)+'&order=created_at.asc&limit=10000')
  ]);
  const receiptMap=new Map();
  for(const r of receiptRows||[])if(r.signature_png&&Array.isArray(r.items)&&!receiptMap.has(String(r.order_no)))receiptMap.set(String(r.order_no),r);
@@ -154,7 +155,8 @@ async function sendBatch(group, to, cc, hotelName, ctx){
   if(!to.length)throw new Error('لا يوجد مستلم لهذا الفندق / no To recipient');
   const files=await require('./batch-workbooks').generateBatchWorkbooks(claimed,ctx);
   const receiptWorkbook=await require('./batch-workbooks').generateReceiptWorkbook(claimed,ctx,receiptMap);
-  for(const [name,buf] of [['Issue_Departments.xlsx',files.issue],['Cost_Departments.xlsx',files.cost],['Receipt_Confirmations.xlsx',receiptWorkbook]]){
+  const adjustmentWorkbook=await require('./batch-workbooks').generateReceiptAdjustmentWorkbook(claimed,adjustmentRows||[]);
+  for(const [name,buf] of [['Issue_Departments.xlsx',files.issue],['Cost_Departments.xlsx',files.cost],['Receipt_Confirmations.xlsx',receiptWorkbook],['Receipt_Adjustments.xlsx',adjustmentWorkbook]]){
    if(!buf||buf.length<100||buf.subarray(0,2).toString()!=='PK')throw new Error('ملف Excel المجمّع غير صالح: '+name);
   }
   mailAttempted=true;
@@ -162,11 +164,12 @@ async function sendBatch(group, to, cc, hotelName, ctx){
   const info=await transport.sendMail({
    from:FROM,to,cc,
    subject:(hotelName?'['+hotelName+'] ':'')+'تقارير الصرف والتكلفة والاستلام الموقّع / Consolidated Issue, Cost & Signed Receipts — '+claimed.length+' طلب',
-   text:'مرفق ثلاثة ملفات Excel: الصرف والتكلفة وتأكيدات الاستلام الموقعة، وكل ملف مقسّم حسب الأقسام. لا يُرسل الطلب قبل تأكيد المستلم وتوقيعه. عدد الطلبات: '+claimed.length+'. أرقام الطلبات: '+orderNos.join('، ')+'.\n\nAttached are three consolidated Excel workbooks: issue, cost, and signed receipt confirmations. Each workbook has a separate worksheet per department. Orders are emailed only after the recipient confirms and signs.',
+   text:'مرفق أربعة ملفات Excel: الصرف والتكلفة وتأكيدات الاستلام الموقعة وسجل مستقل لتعديلات الاستلام، وكل ملف مقسّم حسب الأقسام. لا يُرسل الطلب قبل تأكيد المستلم وتوقيعه. عدد الطلبات: '+claimed.length+'. أرقام الطلبات: '+orderNos.join('، ')+'.\n\nAttached are four Excel workbooks: consolidated issue, cost, signed receipt confirmations, and a separate receipt adjustment audit listing recipient names, changed quantities, and extra items. Orders are emailed only after the recipient confirms and signs.',
    attachments:[
     {filename:'Issue_Departments.xlsx',content:files.issue,contentType:XL},
     {filename:'Cost_Departments.xlsx',content:files.cost,contentType:XL},
-    {filename:'Receipt_Confirmations.xlsx',content:receiptWorkbook,contentType:XL}
+    {filename:'Receipt_Confirmations.xlsx',content:receiptWorkbook,contentType:XL},
+    {filename:'Receipt_Adjustments.xlsx',content:adjustmentWorkbook,contentType:XL}
    ]
   });
   const rejected=(info.rejected||[]).map(x=>x.address||x);
