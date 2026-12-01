@@ -350,6 +350,42 @@
       html[data-hotel="EBR"] #cursorGlow {
         background:radial-gradient(circle,rgba(201,164,92,.17),rgba(201,164,92,.06) 36%,transparent 70%)!important;
       }
+      /* Dark gold accordion panels across all Ebreaze sections */
+      html[data-hotel="EBR"] details,
+      html[data-hotel="EBR"] details[open] {
+        background:#090a0c!important;
+        color:#f4f0e7!important;
+        border:1px solid #594729!important;
+        border-radius:12px!important;
+        box-shadow:inset 0 0 0 1px #c9a45c0b,0 4px 14px #0005!important;
+      }
+      html[data-hotel="EBR"] details > summary {
+        background:#090a0c!important;
+        color:#efd18b!important;
+        border-radius:10px!important;
+        padding:9px 11px!important;
+        cursor:pointer!important;
+        transition:background .18s ease,color .18s ease,box-shadow .18s ease!important;
+      }
+      html[data-hotel="EBR"] details > summary:hover,
+      html[data-hotel="EBR"] details[open] > summary {
+        background:#151108!important;
+        color:#f5d98e!important;
+        box-shadow:inset 0 0 0 1px #c9a45c40,0 0 13px #c9a45c16!important;
+      }
+      html[data-hotel="EBR"] details > summary::marker {
+        color:#c9a45c!important;
+      }
+      html[data-hotel="EBR"] details > *:not(summary) {
+        color:#f4f0e7!important;
+      }
+      html[data-hotel="EBR"] details input,
+      html[data-hotel="EBR"] details select,
+      html[data-hotel="EBR"] details textarea {
+        background:#050607!important;
+        color:#f4f0e7!important;
+        border-color:#594729!important;
+      }
       /* Enforce black-and-gold focus/hover states across every Ebreaze department */
       html[data-hotel="EBR"] .item:hover,
       html[data-hotel="EBR"] .item:focus,
