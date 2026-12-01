@@ -69,19 +69,31 @@ Deno.serve(async (req: Request) => {
       }
       const items = [];
       for (const row of body.items) {
-        const id = Number(row?.id), received = Number(row?.received);
-        if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(received) ||
-            received < 0 || received > 999999999 || row?.reviewed !== true) {
+        const received = Number(row?.received);
+        if (!Number.isFinite(received) || received < 0 || received > 999999999 ||
+            row?.reviewed !== true) {
           return respond({ error: "Invalid or unreviewed receipt item" }, 400);
         }
-        items.push({ id: String(id), received: String(received), reviewed: true });
+        if (row?.is_added === true) {
+          const ar = String(row?.name_ar || "").trim();
+          const en = String(row?.name_en || "").trim();
+          const unit = String(row?.unit || "قطعة").trim();
+          if (!ar || ar.length > 120 || en.length > 120 || !unit || unit.length > 24 || received <= 0) {
+            return respond({ error: "Invalid added receipt item" }, 400);
+          }
+          items.push({ is_added: true, name_ar: ar, name_en: en, unit, received: String(received), reviewed: true });
+        } else {
+          const id = Number(row?.id);
+          if (!Number.isSafeInteger(id) || id <= 0) return respond({ error: "Invalid receipt item" }, 400);
+          items.push({ id: String(id), received: String(received), reviewed: true, is_added: false });
+        }
       }
       const signature = String(body.signature || "");
       if (signature.length > 60000 ||
           !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(signature)) {
         return respond({ error: "A valid drawn signature is required" }, 400);
       }
-      const { data, error } = await admin.rpc("hotel_receipt_confirm", {
+      const { data, error } = await admin.rpc("hotel_receipt_confirm_with_changes", {
         p_token_hash: tokenHash, p_name: name, p_items: items, p_signature: signature,
       });
       if (error || !data) return respond({ error: "Unable to confirm receipt" }, 400);
