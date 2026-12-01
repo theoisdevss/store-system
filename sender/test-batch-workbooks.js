@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict');
 const ExcelJS=require('exceljs');
-const {generateBatchWorkbooks,generateReceiptWorkbook}=require('./batch-workbooks');
+const {generateBatchWorkbooks,generateReceiptWorkbook,generateReceiptAdjustmentWorkbook}=require('./batch-workbooks');
 (async()=>{
  const base=(key,dept,no,code)=>({key,hotel:'EBR',rev:1,dept,code,no,ds:'261123'});
  const ctx={hotels:[{code:'EBR',name:'Hotel Test'}],items:[{id:1,ar:'أرز',en:'Rice'},{id:2,ar:'حليب',en:'Milk'}],
@@ -26,7 +26,7 @@ const {generateBatchWorkbooks,generateReceiptWorkbook}=require('./batch-workbook
  assert.equal(cost.getWorksheet('Restaurant').getCell('I8').value,36);
  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGP4DwQACfsD/fteaysAAAAASUVORK5CYII=';
  const receipts=new Map([
-  ['R-1',{recipient_name:'Chef One',confirmed_at:'2026-11-28T10:30:00Z',items:[{id:1,requested:5,issued:3,received:2,unit:'كيلو'}],signature_png:'data:image/png;base64,'+png}],
+  ['R-1',{recipient_name:'Chef One',confirmed_at:'2026-11-28T10:30:00Z',items:[{id:1,requested:5,issued:3,received:2,unit:'كيلو'},{id:null,is_added:true,name_ar:'ماء إضافي',name_en:'Extra Water',requested:0,issued:0,received:4,unit:'حزمة'}],signature_png:'data:image/png;base64,'+png}],
   ['R-2',{recipient_name:'Chef Two',confirmed_at:'2026-11-28T10:35:00Z',items:[{id:1,requested:2,issued:2,received:2,unit:'كيلو'}],signature_png:'data:image/png;base64,'+png}],
   ['H-1',{recipient_name:'Housekeeper',confirmed_at:'2026-11-28T10:40:00Z',items:[{id:2,requested:1,issued:1,received:1,unit:'قطعة'}],signature_png:'data:image/png;base64,'+png}],
   ['R-3',{approval_type:'owner_override',approver_name:'THEO',approved_at:'2026-11-28T10:45:00Z',items:[{id:1,name_ar:'أرز',name_en:'Rice',requested:4,issued:4,received:3,unit:'كيلو'}],note:'short delivery'}]
@@ -34,11 +34,11 @@ const {generateBatchWorkbooks,generateReceiptWorkbook}=require('./batch-workbook
  const receiptBuf=await generateReceiptWorkbook(rows,ctx,receipts);
  const receiptWb=new ExcelJS.Workbook();await receiptWb.xlsx.load(receiptBuf);
  assert.equal(receiptWb.worksheets.length,2);
- assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F6').value,2);
+ assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F6').value,2);\n assert.equal(receiptWb.getWorksheet('Restaurant').getCell('B7').value,'ماء إضافي');\n assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F7').value,4);
  assert.equal(receiptWb.getWorksheet('Restaurant').getImages().length,2,'one signature image per order');
  assert.equal(receiptWb.getWorksheet('Housekeeping').getCell('C6').value,'Milk');
  assert.equal(receiptWb.getWorksheet('Restaurant').getCell('F28').value,3);
  assert.ok(receiptWb.getWorksheet('Restaurant').getCell('C29').value.includes('THEO'));
  assert.equal(receiptWb.getWorksheet('Restaurant').getImages().length,2,'owner approval must not create a fake signature image');
- console.log('Batch workbook tests passed: three files, one worksheet per department, orders grouped by department.');
+ const auditBuf=await generateReceiptAdjustmentWorkbook(rows,[{order_no:'R-1',department:'Restaurant',recipient_name:'Chef One',action:'quantity_changed',item_id:1,item_name_ar:'أرز',item_name_en:'Rice',previous_quantity:3,new_quantity:2,unit:'كيلو',created_at:'2026-11-28T10:30:00Z'},{order_no:'R-1',department:'Restaurant',recipient_name:'Chef One',action:'item_added',item_name_ar:'ماء إضافي',item_name_en:'Extra Water',previous_quantity:0,new_quantity:4,unit:'حزمة',created_at:'2026-11-28T10:31:00Z'}]);\n const auditWb=new ExcelJS.Workbook();await auditWb.xlsx.load(auditBuf);\n assert.equal(auditWb.getWorksheet('Receipt Changes').getCell('A5').value,'R-1');\n assert.equal(auditWb.getWorksheet('Receipt Changes').getCell('D6').value,'صنف جديد مضاف / Added item');\n console.log('Batch workbook tests passed: departmental workbooks, signed receipts, added items and separate receipt adjustment audit.');
 })().catch(e=>{console.error(e);process.exit(1);});
