@@ -350,6 +350,50 @@
       html[data-hotel="EBR"] #cursorGlow {
         background:radial-gradient(circle,rgba(201,164,92,.17),rgba(201,164,92,.06) 36%,transparent 70%)!important;
       }
+      /* Pure black + gold product rows and selection glow */
+      html[data-hotel="EBR"] .item {
+        background:#090a0c!important;
+        color:#f4f0e7!important;
+        border:1px solid #292319!important;
+        border-bottom:1px solid #39342a!important;
+        border-radius:12px!important;
+        margin:5px 0!important;
+        padding:11px 10px!important;
+        transition:background .18s ease,border-color .18s ease,box-shadow .18s ease!important;
+      }
+      html[data-hotel="EBR"] .item:hover {
+        background:#100e09!important;
+        border-color:#806536!important;
+        box-shadow:0 0 0 1px #c9a45c35,0 0 14px #c9a45c18!important;
+      }
+      html[data-hotel="EBR"] .item:focus-within {
+        background:#100e09!important;
+        border:1px solid #d7b66d!important;
+        box-shadow:0 0 0 1px #c9a45c55,0 0 0 3px #c9a45c20,0 0 20px #c9a45c2b!important;
+      }
+      html[data-hotel="EBR"] .item input,
+      html[data-hotel="EBR"] .item select {
+        background:#050607!important;
+        color:#f4f0e7!important;
+        border:1px solid #594729!important;
+      }
+      html[data-hotel="EBR"] .item input:focus,
+      html[data-hotel="EBR"] .item select:focus {
+        border-color:#efd18b!important;
+        box-shadow:0 0 0 2px #c9a45c35,0 0 12px #c9a45c35!important;
+      }
+      html[data-hotel="EBR"] .item .nm,
+      html[data-hotel="EBR"] .item .nm small,
+      html[data-hotel="EBR"] .item label {color:#e9dfcc!important}
+      html[data-hotel="EBR"] .item .q button {
+        background:linear-gradient(145deg,#b88d45,#efd18b)!important;
+        color:#17130b!important;
+        border:1px solid #d7b66d!important;
+        box-shadow:0 3px 10px #c9a45c20!important;
+      }
+      html[data-hotel="EBR"] .item .q button:hover {
+        box-shadow:0 0 0 2px #c9a45c35,0 0 16px #c9a45c55!important;
+      }
       @media(max-width:700px) {
         html[data-hotel="EBR"] body {font-size:14px}
         html[data-hotel="EBR"] .panel,
