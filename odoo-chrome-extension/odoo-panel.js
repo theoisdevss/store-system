@@ -136,8 +136,8 @@
   function rel(v){return Array.isArray(v) ? v[1] || "" : "";}
   function normalizeName(value){
     return String(value||"").toLowerCase().normalize("NFKD")
-      .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"")
-      .replace(/[^\\p{L}\\p{N}]+/gu," ").trim().replace(/\\s+/g," ");
+      .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"")
+      .replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
   }
   function autoMatch(item,products){
     const codes=[item.code,item.sku,item.barcode].filter(Boolean).map(x=>String(x).trim().toLowerCase());
