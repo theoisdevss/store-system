@@ -65,7 +65,8 @@
     }
     storeOrders=[...grouped.values()].filter(g=>g.lines.size && Array.from({length:g.parts},(_,i)=>g.seen.has(i+1)).every(Boolean));
     const sel=$("#so-order");
-    sel.innerHTML='<option value="">اختر طلبًا معتمدًا</option>'+storeOrders.map((o,i)=>'<option value="'+i+'">'+o.no+' — '+o.label+' — '+o.date+'</option>').join("");
+    sel.replaceChildren(new Option("اختر طلبًا معتمدًا",""));
+    storeOrders.forEach((o,i)=>{const option=new Option(String(o.no)+" — "+String(o.label)+" — "+String(o.date),String(i));sel.add(option);});
     if(!storeOrders.length) return "لم أجد طلبات معتمدة مكتملة الأجزاء لفندق EBREAZE. الطلبات غير المكتملة أو غير المعتمدة مستبعدة.";
     return "تم جلب "+storeOrders.length+" طلبًا معتمدًا مكتملًا. اختر طلبًا ثم راجع القسم ومطابقة الأصناف.";
   });
@@ -147,7 +148,7 @@
   });
   $("#so-validate").onclick=()=>run("#so-validate",async()=>{
     invalidate();
-    const data=JSON.parse($("#so-json").value);
+    const raw=$("#so-json").value.trim();\n    if(!raw) throw new Error("جلب طلبًا معتمدًا أو أدخل بيانات JSON أولًا.");\n    let data; try{data=JSON.parse(raw)}catch(_){throw new Error("صيغة JSON غير صحيحة. راجع الأقواس والفواصل أو استخدم جلب الطلبات المعتمدة.");}
     if(!data || data.approved !== true) throw new Error("لا يمكن المتابعة إلا لطلب حالته approved: true.");
     if(!data.orderNo || !Array.isArray(data.lines) || !data.lines.length) throw new Error("رقم الطلب وقائمة الأصناف مطلوبان.");
     const key=String(data.department||"").trim().toLowerCase();
