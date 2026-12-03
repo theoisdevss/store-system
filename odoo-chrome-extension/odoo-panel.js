@@ -52,6 +52,11 @@
       if(row.hotel!=="EBR" || row.kind!=="request" || row.approved!==true) continue;
       const f=String(row.code||"").split("|");
       if(f[0]!=="EBR1" || f.length<8) continue;
+      for(const extra of String(f[8]||"").split(";").filter(Boolean)){
+        const parts=extra.split("~"),extraId=Number(parts[0]);
+        if(Number.isSafeInteger(extraId)&&extraId>0&&!storeItems.some(x=>Number(x.id)===extraId))
+          storeItems.push({id:extraId,ar:parts[1]||("صنف "+extraId),en:parts[2]||"",sku:null,barcode:null});
+      }
       const key=[row.hotel,f[1],f[2],f[3]].join("|");
       if(!grouped.has(key)) grouped.set(key,{key,deptCode:f[1],no:f[2],date:f[3],label:f[7]||f[1],parts:Number((f[4]||"1/1").split("/")[1])||1,seen:new Set(),lines:new Map(),approved:true});
       const g=grouped.get(key),part=Number((f[4]||"1/1").split("/")[0])||1;
