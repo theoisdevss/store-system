@@ -1,44 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Store System - Odoo 15",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "ربط طلبات الصرف المعتمدة من Store System مع Odoo 15 وإنشاء مسودات داخلية فقط.",
-  "permissions": [
-    "storage",
-    "tabs"
-  ],
+  "permissions": ["storage","tabs"],
   "host_permissions": [
     "https://cubesteam-atlantis-hotel.odoo.com/*",
     "https://theoisdevss.github.io/store-system/*",
     "https://xthhojjcblknukwgksxw.supabase.co/*"
   ],
-  "background": {
-    "service_worker": "bridge.js"
-  },
+  "background": {"service_worker":"bridge.js"},
   "content_scripts": [
-    {
-      "matches": [
-        "https://cubesteam-atlantis-hotel.odoo.com/*"
-      ],
-      "js": [
-        "odoo-panel.js"
-      ],
-      "css": [
-        "panel.css"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://theoisdevss.github.io/store-system/*"
-      ],
-      "js": [
-        "store-bridge.js"
-      ],
-      "run_at": "document_idle"
-    }
+    {"matches":["https://cubesteam-atlantis-hotel.odoo.com/*"],"js":["odoo-panel.js"],"css":["panel.css"],"run_at":"document_idle"},
+    {"matches":["https://theoisdevss.github.io/store-system/*"],"js":["store-bridge.js"],"run_at":"document_idle"}
   ],
-  "action": {
-    "default_popup": "popup.html"
-  }
+  "action":{"default_popup":"popup.html"}
 }
