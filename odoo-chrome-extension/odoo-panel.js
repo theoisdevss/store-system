@@ -148,7 +148,9 @@
   });
   $("#so-validate").onclick=()=>run("#so-validate",async()=>{
     invalidate();
-    const raw=$("#so-json").value.trim();\n    if(!raw) throw new Error("جلب طلبًا معتمدًا أو أدخل بيانات JSON أولًا.");\n    let data; try{data=JSON.parse(raw)}catch(_){throw new Error("صيغة JSON غير صحيحة. راجع الأقواس والفواصل أو استخدم جلب الطلبات المعتمدة.");}
+    const raw=$("#so-json").value.trim();
+    if(!raw) throw new Error("جلب طلبًا معتمدًا أو أدخل بيانات JSON أولًا.");
+    let data; try{data=JSON.parse(raw)}catch(_){throw new Error("صيغة JSON غير صحيحة. راجع الأقواس والفواصل أو استخدم جلب الطلبات المعتمدة.");}
     if(!data || data.approved !== true) throw new Error("لا يمكن المتابعة إلا لطلب حالته approved: true.");
     if(!data.orderNo || !Array.isArray(data.lines) || !data.lines.length) throw new Error("رقم الطلب وقائمة الأصناف مطلوبان.");
     const key=String(data.department||"").trim().toLowerCase();
