@@ -1,33 +1,9 @@
-const STORE_URL="https://theoisdevss.github.io/store-system/";
-chrome.runtime.onMessage.addListener((msg,sender,sendResponse)=>{
- if(!msg||msg.type!=="STORE_GET_APPROVED_ORDERS")return;
- (async()=>{
-  const tabs=await chrome.tabs.query({url:STORE_URL+"*"});
-  if(!tabs.length)throw new Error("لم أجد تبويب Store System. افتح لوحة التحكم وسجّل الدخول أولاً.");
-  const errors=[];
-  for(const tab of tabs){
-   try{
-    // Read the website session in the page's MAIN world; isolated extension worlds
-    // do not reliably expose the page's sessionStorage.
-    const injected=await chrome.scripting.executeScript({
-     target:{tabId:tab.id},world:"MAIN",
-     func:()=>{try{return JSON.parse(sessionStorage.getItem("s")||"null")}catch(_){return null}}
-    });
-    const session=injected&&injected[0]?injected[0].result:null;
-    if(!session||!session.a){errors.push("جلسة الدخول غير موجودة في هذا التبويب. افتح dashboard.html وسجّل الدخول فيه.");continue;}
-    await chrome.scripting.executeScript({target:{tabId:tab.id},files:["store-bridge.js"]});
-    const result=await chrome.tabs.sendMessage(tab.id,{type:"STORE_READ_APPROVED",session});
-    if(result&&result.sessionUpdate){
-     await chrome.scripting.executeScript({
-      target:{tabId:tab.id},world:"MAIN",args:[result.sessionUpdate],
-      func:(s)=>{sessionStorage.setItem("s",JSON.stringify(s))}
-     });
-    }
-    if(result&&result.ok){sendResponse(result);return;}
-    if(result&&result.error)errors.push(result.error);
-   }catch(e){errors.push(e.message||String(e));}
-  }
-  throw new Error(errors[0]||"تعذّر تشغيل جسر Store System. أعد تحميل صفحة المنظومة بعد تسجيل الدخول.");
- })().catch(e=>sendResponse({ok:false,error:e.message||String(e)}));
- return true;
-});
+const CONFIG_URL="https://theoisdevss.github.io/store-system/dashboard.html";
+const SESSION_KEY="storeOdooSupabaseSession";
+let cachedConfig=null;
+async function config(){if(cachedConfig)return cachedConfig;const r=await fetch(CONFIG_URL,{cache:"no-store"});if(!r.ok)throw Error("تعذر تحميل إعدادات الاتصال الآمنة.");const html=await r.text();const sb=html.match(/const SB=['"]([^'"]+)['"]/),key=html.match(/KEY=['"]([^'"]+)['"]/);if(!sb||!key)throw Error("لم أجد إعدادات Supabase المنشورة.");cachedConfig={url:sb[1],key:key[1]};return cachedConfig}
+async function api(path,opts={}){const c=await config();const r=await fetch(c.url+path,{...opts,headers:{apikey:c.key,"Content-Type":"application/json",...(opts.headers||{})}});const t=await r.text();let d={};try{d=t?JSON.parse(t):{}}catch(_){throw Error("استجابة Supabase غير مفهومة")}if(!r.ok)throw Error(d.msg||d.message||d.error_description||d.error||("HTTP "+r.status));return d}
+async function check(token){const d=await api("/functions/v1/sbfenv",{method:"POST",headers:{Authorization:"Bearer "+token},body:JSON.stringify({action:"my_status"})});const u=d.user;if(!u||u.hotel_code!=="EBR"||!u.is_active||u.is_paralyzed||u.must_change_password||u.permissions?.orders?.read!==true)throw Error("الحساب غير مخوّل لقراءة طلبات EBREAZE أو يحتاج تغيير كلمة المرور.");return {username:u.username,display_name:u.display_name||u.username,hotel_code:u.hotel_code}}
+async function session(){const x=await chrome.storage.local.get(SESSION_KEY);let s=x[SESSION_KEY];if(!s?.access_token||!s?.refresh_token)throw Error("سجّل الدخول مرة واحدة من نافذة الإضافة أولًا.");if((s.expires_at||0)<Date.now()/1000+90){const n=await api("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:s.refresh_token})});s={access_token:n.access_token,refresh_token:n.refresh_token,expires_at:Math.floor(Date.now()/1000)+(n.expires_in||3600)};await chrome.storage.local.set({[SESSION_KEY]:s})}const profile=await check(s.access_token);return {s,profile}}
+async function rows(q,t){return api("/rest/v1/"+q,{headers:{Authorization:"Bearer "+t,Accept:"application/json"}})}
+chrome.runtime.onMessage.addListener((m,sender,reply)=>{if(!m||!["STORE_AUTH_LOGIN","STORE_AUTH_LOGOUT","STORE_AUTH_STATUS","STORE_GET_APPROVED_ORDERS"].includes(m.type))return;(async()=>{if(m.type==="STORE_AUTH_LOGIN"){const email=String(m.email||"").trim(),password=String(m.password||"");if(!email||!password)throw Error("أدخل البريد وكلمة المرور.");const a=await api("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email,password})});const profile=await check(a.access_token);await chrome.storage.local.set({[SESSION_KEY]:{access_token:a.access_token,refresh_token:a.refresh_token,expires_at:Math.floor(Date.now()/1000)+(a.expires_in||3600)}});return {ok:true,profile}}if(m.type==="STORE_AUTH_LOGOUT"){await chrome.storage.local.remove(SESSION_KEY);return {ok:true}}if(m.type==="STORE_AUTH_STATUS"){const x=await session();return {ok:true,profile:x.profile}}if(m.type==="STORE_GET_APPROVED_ORDERS"){const x=await session(),t=x.s.access_token;const [orders,items]=await Promise.all([rows("orders?select=hotel,kind,code,dept,no,approved,created_at,device&hotel=eq.EBR&kind=eq.request&approved=eq.true&order=created_at.desc&limit=3000",t),rows("items?select=id,ar,en,sku,barcode&order=id.asc&limit=5000",t)]);return {ok:true,orders,items,hotel:"EBR"}}})().then(reply).catch(e=>reply({ok:false,error:e.message||String(e)}));return true});
