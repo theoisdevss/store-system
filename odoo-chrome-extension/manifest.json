@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Store System - Odoo 15",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "ربط طلبات الصرف المعتمدة من Store System مع Odoo 15 وإنشاء مسودات داخلية فقط.",
   "permissions": ["storage","tabs","scripting"],
   "host_permissions": [
