@@ -1,0 +1,6 @@
+const $=id=>document.getElementById(id);
+async function send(type,extra={}){return chrome.runtime.sendMessage({type,...extra})}
+function show(message,ok=false){$("status").textContent=message;$("status").style.color=ok?"#a8df9b":"#eee"}
+$("login").addEventListener("click",async()=>{$("login").disabled=true;show("جارٍ التحقق من الحساب...");try{const r=await send("STORE_AUTH_LOGIN",{email:$("email").value,password:$("password").value});if(!r?.ok)throw Error(r?.error||"تعذر تسجيل الدخول.");$("password").value="";show("تم الربط بنجاح.\nالحساب: "+(r.profile.display_name||r.profile.username)+"\nالفندق: EBREAZE\nيمكنك إغلاق النافذة وجلب الطلبات من Odoo.",true)}catch(e){show("تعذر الربط: "+e.message)}finally{$("login").disabled=false}});
+$("logout").addEventListener("click",async()=>{try{await send("STORE_AUTH_LOGOUT");show("تم تسجيل الخروج من الإضافة. لم تتأثر جلسة Store System.")}catch(e){show("تعذر تسجيل الخروج: "+e.message)}});
+(async()=>{try{const r=await send("STORE_AUTH_STATUS");if(r?.ok)show("الإضافة مرتبطة بالفعل.\nالحساب: "+(r.profile.display_name||r.profile.username)+"\nالفندق: EBREAZE",true);else show(r?.error||"سجّل الدخول لربط الإضافة.")}catch(_){show("سجّل الدخول لربط الإضافة.")}})();
