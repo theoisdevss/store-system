@@ -1,1 +1,26 @@
-<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>ربط Odoo</title><style>body{font:14px Arial;width:290px;background:#111;color:#f4d27a;padding:14px}p{color:#ddd;line-height:1.8}</style><h3>Store System ↔ Odoo 15</h3><p>1. افتح Store System وسجّل الدخول إلى لوحة التحكم واترك التبويب مفتوحًا.</p><p>2. افتح Odoo 15 وسجّل الدخول. من لوحة الإضافة اضغط «جلب الطلبات المعتمدة».</p><p>تتم مطابقة الأصناف عبر SKU أو اختيار منتج Odoo يدويًا، مع التحقق من وحدة القياس.</p><p><b>الإصدار 0.3.0:</b> ينشئ مسودات داخلية فقط. لا يعتمد الحركات ولا يخصم المخزون.</p></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تسجيل إضافة Odoo</title>
+<style>
+body{font:14px Arial,sans-serif;width:320px;margin:0;padding:16px;box-sizing:border-box;background:#101010;color:#f1d27a}
+h3{margin:0 0 10px;font-size:17px}p{color:#ddd;line-height:1.7;margin:8px 0 14px}
+label{display:block;color:#eee;margin:10px 0 5px}
+input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #8b7137;border-radius:7px;background:#1c1c1c;color:white}
+button{width:100%;padding:10px;margin-top:10px;border:1px solid #c6a34d;border-radius:7px;background:#c6a34d;color:#111;font-weight:bold;cursor:pointer}
+button.secondary{background:#222;color:#f1d27a}
+#status{white-space:pre-wrap;line-height:1.6;margin-top:12px;color:#eee}
+small{color:#aaa;display:block;margin-top:10px;line-height:1.6}
+</style></head>
+<body>
+<h3>Store System ↔ Odoo 15</h3>
+<p>سجّل الدخول هنا مرة واحدة بحساب Store System. لن تحتاج لفتح لوحة التحكم في كل مرة؛ الإضافة تجدد الجلسة تلقائيًا.</p>
+<label for="email">البريد الإلكتروني</label><input id="email" type="email" autocomplete="username" placeholder="name@example.com">
+<label for="password">كلمة المرور</label><input id="password" type="password" autocomplete="current-password" placeholder="كلمة مرور Store System">
+<button id="login">تسجيل الدخول وربط الإضافة</button>
+<button id="logout" class="secondary">تسجيل الخروج من الإضافة</button>
+<div id="status">لم يتم التحقق من الحساب بعد.</div>
+<small>تُقرأ الطلبات بصلاحيات حسابك. لا تُنشأ أي حركة مخزون من هذه النافذة؛ إنشاء المسودة خطوة منفصلة داخل Odoo.</small>
+<script src="popup.js"></script>
+</body></html>
