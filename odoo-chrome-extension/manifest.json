@@ -1,45 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Store System ↔ Odoo 15",
+  "name": "Store System - Odoo 15",
   "version": "0.1.0",
-  "description": "ربط طلبات الصرف المعتمدة من منظومة الفندق مع Odoo 15 كمسودات للمراجعة والتصديق اليدوي.",
-  "permissions": [
-    "storage",
-    "tabs"
-  ],
-  "host_permissions": [
-    "https://theoisdevss.github.io/*",
-    "https://cubesteam-atlantis-hotel.odoo.com/*",
-    "https://xthhojjcblknukwgksxw.supabase.co/*"
-  ],
-  "background": {
-    "service_worker": "background.js"
-  },
-  "content_scripts": [
-    {
-      "matches": [
-        "https://theoisdevss.github.io/store-system/*"
-      ],
-      "js": [
-        "system-bridge.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://cubesteam-atlantis-hotel.odoo.com/*"
-      ],
-      "js": [
-        "odoo-panel.js"
-      ],
-      "css": [
-        "panel.css"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
-  "action": {
-    "default_popup": "popup.html"
-  },
-  "options_page": "options.html"
+  "description": "مساعد Chrome لفحص أنواع الصرف والمنتجات في Odoo 15.",
+  "permissions": [],
+  "host_permissions": ["https://cubesteam-atlantis-hotel.odoo.com/*"],
+  "content_scripts": [{
+    "matches": ["https://cubesteam-atlantis-hotel.odoo.com/*"],
+    "js": ["odoo-panel.js"],
+    "css": ["panel.css"],
+    "run_at": "document_idle"
+  }],
+  "action": {"default_popup": "popup.html"}
 }
