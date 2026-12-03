@@ -25,7 +25,12 @@
       <p>ربط EBREAZE. إنشاء مسودة داخلية فقط؛ لا يوجد اعتماد أو خصم مخزون تلقائي.</p>
       <button id="so-types">فحص أنواع العمليات</button>
       <button id="so-products">فحص المنتجات</button>
-      <label for="so-json">بيانات طلب معتمد بصيغة JSON</label>
+      <button id="so-fetch">جلب الطلبات المعتمدة من Store System</button>
+      <select id="so-order"><option value="">اختر طلبًا معتمدًا</option></select>
+      <select id="so-dept"><option value="">اختر قسم الصرف الصحيح</option><option value="المطعم">المطعم</option><option value="الإيواء">الإيواء / الهاوس كيبينغ</option><option value="المغسلة">المغسلة — حركة مستقلة</option><option value="كافي العاملين">كافي العاملين</option><option value="البار العادي">البار العادي</option></select>
+      <div id="so-maplist"></div>
+      <button id="so-prepare">مطابقة وتجهيز الطلب المحدد</button>
+      <label for="so-json">بيانات الطلب بعد المطابقة (للمراجعة)</label>
       <textarea id="so-json" placeholder='{"approved":true,"orderNo":"REQ-1001","department":"المطعم","lines":[{"odooProductId":123,"quantity":2}]} '></textarea>
       <button id="so-validate">فحص الطلب ومطابقة الأصناف</button>
       <button id="so-create" disabled>إنشاء مسودة في Odoo</button>
@@ -34,7 +39,75 @@
   document.documentElement.appendChild(root);
   const $ = s => root.querySelector(s);
   let validated = null;
+  let storeOrders = [], storeItems = [], odooProducts = [];
+  let productDatalistReady = false;
   $("#so-close").onclick = () => root.remove();
+  $("#so-fetch").onclick = () => run("#so-fetch", async()=>{
+    if(!chrome.runtime || !chrome.runtime.sendMessage) throw new Error("تعذّر الاتصال بإضافة Chrome. أعد تحميل الإضافة.");
+    const result = await chrome.runtime.sendMessage({type:"STORE_GET_APPROVED_ORDERS"});
+    if(!result || !result.ok) throw new Error(result && result.error || "لم تصل بيانات الطلبات.");
+    storeItems = result.items || [];
+    const grouped = new Map();
+    for(const row of (result.orders || [])){
+      if(row.hotel!=="EBR" || row.kind!=="request" || row.approved!==true) continue;
+      const f=String(row.code||"").split("|");
+      if(f[0]!=="EBR1" || f.length<8) continue;
+      const key=[row.hotel,f[1],f[2],f[3]].join("|");
+      if(!grouped.has(key)) grouped.set(key,{key,deptCode:f[1],no:f[2],date:f[3],label:f[7]||f[1],parts:Number((f[4]||"1/1").split("/")[1])||1,seen:new Set(),lines:new Map(),approved:true});
+      const g=grouped.get(key),part=Number((f[4]||"1/1").split("/")[0])||1;
+      g.seen.add(part);
+      for(const entry of String(f[6]||"").split(",").filter(Boolean)){
+        const a=entry.split(":"); const id=Number(a[0]),qty=Number(a[1]),unit=a[2]||"قطعة";
+        if(!Number.isSafeInteger(id)||id<=0||!Number.isFinite(qty)||qty<=0) continue;
+        const prior=g.lines.get(id); if(prior && prior.unit!==unit) throw new Error("وحدة الصنف تغيرت داخل الطلب "+g.no);
+        g.lines.set(id,{storeItemId:id,quantity:(prior?prior.quantity:0)+qty,unit});
+      }
+    }
+    storeOrders=[...grouped.values()].filter(g=>g.seen.size===g.parts && g.lines.size);
+    const sel=$("#so-order");
+    sel.innerHTML='<option value="">اختر طلبًا معتمدًا</option>'+storeOrders.map((o,i)=>'<option value="'+i+'">'+o.no+' — '+o.label+' — '+o.date+'</option>').join("");
+    if(!storeOrders.length) return "لم أجد طلبات معتمدة مكتملة الأجزاء لفندق EBREAZE. الطلبات غير المكتملة أو غير المعتمدة مستبعدة.";
+    return "تم جلب "+storeOrders.length+" طلبًا معتمدًا مكتملًا. اختر طلبًا ثم راجع القسم ومطابقة الأصناف.";
+  });
+  $("#so-order").onchange=()=>{invalidate();$("#so-maplist").innerHTML="";};
+  $("#so-prepare").onclick=()=>run("#so-prepare",async()=>{
+    invalidate();
+    const idx=Number($("#so-order").value);
+    if(!$("#so-order").value || !storeOrders[idx]) throw new Error("اختر طلبًا معتمدًا أولاً.");
+    const order=storeOrders[idx], dept=$("#so-dept").value;
+    if(!dept) throw new Error("اختر قسم الصرف الصحيح يدويًا قبل المطابقة.");
+    if(!odooProducts.length) odooProducts=await rpc("product.product","search_read",[],{domain:[["active","=",true]],fields:["id","name","default_code","uom_id"],limit:2000,order:"name asc"});
+    const byStore=new Map(storeItems.map(x=>[Number(x.id),x]));
+    const mapped=[];
+    const rows=order.lines;
+    const html=[];
+    for(const line of rows.values()){
+      const item=byStore.get(line.storeItemId);
+      if(!item) throw new Error("الصنف الداخلي "+line.storeItemId+" غير موجود في كتالوج المنظومة.");
+      let matches=odooProducts.filter(p=>item.sku && String(p.default_code||"").trim().toLowerCase()===String(item.sku).trim().toLowerCase());
+      let chosen=matches.length===1?matches[0]:null;
+      const options=odooProducts.map(p=>'<option value="'+p.id+' | '+String(p.name||"").replace(/[&<>"]/g," ")+' | '+String(p.default_code||"")+'"></option>').join("");
+      html.push('<label style="display:block;margin:6px 0;font-size:12px">'+String(item.ar||("صنف "+item.id)).replace(/[&<>"]/g," ")+' — '+line.quantity+' '+line.unit+'<input class="so-product-map" data-item="'+line.storeItemId+'" list="so-products-list" value="'+(chosen?chosen.id+" | "+chosen.name+" | "+(chosen.default_code||""):"")+'" placeholder="ابحث باسم منتج Odoo أو أدخل رقمه" style="width:100%;direction:ltr"></label>');
+      mapped.push({line,item,chosen});
+    }
+    $("#so-maplist").innerHTML='<datalist id="so-products-list">'+odooProducts.map(p=>'<option value="'+p.id+' | '+String(p.name||"").replace(/[&<>"]/g," ")+' | '+String(p.default_code||"")+'"></option>').join("")+'</datalist>'+html.join("");
+    const payloadLines=[];
+    for(const el of root.querySelectorAll(".so-product-map")){
+      const id=Number(String(el.value).split("|")[0].trim());
+      const p=odooProducts.find(x=>x.id===id);
+      const item=byStore.get(Number(el.dataset.item));
+      const line=rows.get(Number(el.dataset.item));
+      if(!p) throw new Error("اختر منتج Odoo صحيحًا لكل صنف قبل المتابعة: "+(item.ar||item.id));
+      const unit=rel(p.uom_id);
+      if(unit.trim().toLowerCase()!==String(line.unit).trim().toLowerCase()) throw new Error("وحدة غير متطابقة للصنف "+item.ar+": طلب المنظومة ("+line.unit+") ووحدة Odoo ("+unit+"). لن يتم تحويل أو تخمين الوحدات.");
+      payloadLines.push({odooProductId:p.id,quantity:line.quantity,unit});
+    }
+    const data={approved:true,orderNo:order.no,department:dept,lines:payloadLines};
+    $("#so-json").value=JSON.stringify(data,null,2);
+    $("#so-validate").click();
+    return "تم تجهيز بيانات الطلب للمراجعة. راجع الأصناف والكميات قبل إنشاء أي مسودة.";
+  });
+
   async function rpc(model, method, args, kwargs) {
     const response = await fetch("/web/dataset/call_kw/" + model + "/" + method, {
       method:"POST", credentials:"same-origin",
