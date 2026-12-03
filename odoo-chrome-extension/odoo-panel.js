@@ -52,7 +52,7 @@
   async function run(button, fn) {
     const b=$(button), out=$("#so-output"); b.disabled=true; out.textContent="جارٍ التنفيذ…";
     try { out.textContent=await fn(); } catch(e) { out.textContent="تعذّر التنفيذ: "+e.message; }
-    finally { b.disabled=false; }
+    finally { b.disabled = button === "#so-create" ? !validated : false; }
   }
   $("#so-types").onclick=()=>run("#so-types",async()=>{
     const rows=await rpc("stock.picking.type","search_read",[],{fields:["id","name","code","default_location_src_id","default_location_dest_id","company_id"],limit:200});
