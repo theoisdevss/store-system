@@ -92,8 +92,8 @@
     for(const line of rows.values()){
       const item=byStore.get(line.storeItemId);
       if(!item) throw new Error("الصنف الداخلي "+line.storeItemId+" غير موجود في كتالوج المنظومة.");
-      let matches=odooProducts.filter(p=>item.sku && String(p.default_code||"").trim().toLowerCase()===String(item.sku).trim().toLowerCase());
-      let chosen=odooProducts.find(p=>p.id===Number(savedMap[line.storeItemId])) || (matches.length===1?matches[0]:null);
+      const exactMatch=autoMatch(item,odooProducts);
+      let chosen=odooProducts.find(p=>p.id===Number(savedMap[line.storeItemId])) || exactMatch;
       const options=odooProducts.map(p=>'<option value="'+p.id+' | '+String(p.name||"").replace(/[&<>"]/g," ")+' | '+String(p.default_code||"")+'"></option>').join("");
       html.push('<label style="display:block;margin:6px 0;font-size:12px">'+String(item.ar||("صنف "+item.id)).replace(/[&<>"]/g," ")+' — '+line.quantity+' '+line.unit+'<input class="so-product-map" data-item="'+line.storeItemId+'" list="so-products-list" value="'+(chosen?chosen.id+" | "+chosen.name+" | "+(chosen.default_code||""):"")+'" placeholder="ابحث باسم منتج Odoo أو أدخل رقمه" style="width:100%;direction:ltr"></label>');
       mapped.push({line,item,chosen});
@@ -101,6 +101,9 @@
     $("#so-maplist").innerHTML='<datalist id="so-products-list">'+odooProducts.map(p=>'<option value="'+p.id+' | '+String(p.name||"").replace(/[&<>"]/g," ")+' | '+String(p.default_code||"")+'"></option>').join("")+'</datalist>'+html.join("");
     const payloadLines=[];
     const nextMap={...savedMap};
+    const autoCount=mapped.filter(x=>x.chosen && !savedMap[x.line.storeItemId]).length;
+    const savedCount=mapped.filter(x=>x.chosen && savedMap[x.line.storeItemId]).length;
+    const missingCount=mapped.filter(x=>!x.chosen).length;
     for(const el of root.querySelectorAll(".so-product-map")){
       const id=Number(String(el.value).split("|")[0].trim());
       const p=odooProducts.find(x=>x.id===id);
@@ -116,7 +119,7 @@
     const data={approved:true,orderNo:order.no,department:dept,lines:payloadLines};
     $("#so-json").value=JSON.stringify(data,null,2);
     $("#so-validate").click();
-    return "تم تجهيز بيانات الطلب للمراجعة. راجع الأصناف والكميات قبل إنشاء أي مسودة.";
+    return "تم تجهيز بيانات الطلب للمراجعة.\\nمطابقة محفوظة: "+savedCount+"\\nمطابقة تلقائية بالاسم أو الكود: "+autoCount+"\\nتحتاج اختيارًا منك: "+missingCount+"\\nراجع الوحدات والكميات قبل إنشاء أي مسودة.";
   });
 
   async function rpc(model, method, args, kwargs) {
@@ -131,6 +134,21 @@
     return payload.result;
   }
   function rel(v){return Array.isArray(v) ? v[1] || "" : "";}
+  function normalizeName(value){
+    return String(value||"").toLowerCase().normalize("NFKD")
+      .replace(/[\\u064B-\\u065F\\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"")
+      .replace(/[^\\p{L}\\p{N}]+/gu," ").trim().replace(/\\s+/g," ");
+  }
+  function autoMatch(item,products){
+    const codes=[item.sku,item.barcode].filter(Boolean).map(x=>String(x).trim().toLowerCase());
+    if(codes.length){
+      const byCode=products.filter(p=>codes.includes(String(p.default_code||"").trim().toLowerCase())||codes.includes(String(p.barcode||"").trim().toLowerCase()));
+      if(byCode.length===1)return byCode[0];
+    }
+    const names=[item.ar,item.en].map(normalizeName).filter(Boolean);
+    const byName=products.filter(p=>names.includes(normalizeName(p.name)));
+    return byName.length===1?byName[0]:null;
+  }
   function invalidate(){validated=null;$("#so-create").disabled=true;}
   $("#so-json").addEventListener("input",invalidate);
   async function run(button, fn) {
