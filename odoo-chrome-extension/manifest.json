@@ -1,15 +1,27 @@
 {
   "manifest_version": 3,
   "name": "Store System - Odoo 15",
-  "version": "0.1.0",
-  "description": "مساعد Chrome لفحص أنواع الصرف والمنتجات في Odoo 15.",
+  "version": "0.2.0",
+  "description": "مساعد Chrome لفحص طلبات الصرف وإنشاء مسودات داخلية فقط في Odoo 15.",
   "permissions": [],
-  "host_permissions": ["https://cubesteam-atlantis-hotel.odoo.com/*"],
-  "content_scripts": [{
-    "matches": ["https://cubesteam-atlantis-hotel.odoo.com/*"],
-    "js": ["odoo-panel.js"],
-    "css": ["panel.css"],
-    "run_at": "document_idle"
-  }],
-  "action": {"default_popup": "popup.html"}
+  "host_permissions": [
+    "https://cubesteam-atlantis-hotel.odoo.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://cubesteam-atlantis-hotel.odoo.com/*"
+      ],
+      "js": [
+        "odoo-panel.js"
+      ],
+      "css": [
+        "panel.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
 }
