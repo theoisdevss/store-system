@@ -63,7 +63,7 @@
         g.lines.set(id,{storeItemId:id,quantity:(prior?prior.quantity:0)+qty,unit});
       }
     }
-    storeOrders=[...grouped.values()].filter(g=>g.seen.size===g.parts && g.lines.size);
+    storeOrders=[...grouped.values()].filter(g=>g.lines.size && Array.from({length:g.parts},(_,i)=>g.seen.has(i+1)).every(Boolean));
     const sel=$("#so-order");
     sel.innerHTML='<option value="">اختر طلبًا معتمدًا</option>'+storeOrders.map((o,i)=>'<option value="'+i+'">'+o.no+' — '+o.label+' — '+o.date+'</option>').join("");
     if(!storeOrders.length) return "لم أجد طلبات معتمدة مكتملة الأجزاء لفندق EBREAZE. الطلبات غير المكتملة أو غير المعتمدة مستبعدة.";
@@ -78,6 +78,8 @@
     if(!dept) throw new Error("اختر قسم الصرف الصحيح يدويًا قبل المطابقة.");
     if(!odooProducts.length) odooProducts=await rpc("product.product","search_read",[],{domain:[["active","=",true]],fields:["id","name","default_code","uom_id"],limit:2000,order:"name asc"});
     const byStore=new Map(storeItems.map(x=>[Number(x.id),x]));
+    const savedResult=await chrome.storage.local.get("storeOdooProductMap");
+    const savedMap=savedResult.storeOdooProductMap||{};
     const mapped=[];
     const rows=order.lines;
     const html=[];
@@ -85,13 +87,14 @@
       const item=byStore.get(line.storeItemId);
       if(!item) throw new Error("الصنف الداخلي "+line.storeItemId+" غير موجود في كتالوج المنظومة.");
       let matches=odooProducts.filter(p=>item.sku && String(p.default_code||"").trim().toLowerCase()===String(item.sku).trim().toLowerCase());
-      let chosen=matches.length===1?matches[0]:null;
+      let chosen=odooProducts.find(p=>p.id===Number(savedMap[line.storeItemId])) || (matches.length===1?matches[0]:null);
       const options=odooProducts.map(p=>'<option value="'+p.id+' | '+String(p.name||"").replace(/[&<>"]/g," ")+' | '+String(p.default_code||"")+'"></option>').join("");
       html.push('<label style="display:block;margin:6px 0;font-size:12px">'+String(item.ar||("صنف "+item.id)).replace(/[&<>"]/g," ")+' — '+line.quantity+' '+line.unit+'<input class="so-product-map" data-item="'+line.storeItemId+'" list="so-products-list" value="'+(chosen?chosen.id+" | "+chosen.name+" | "+(chosen.default_code||""):"")+'" placeholder="ابحث باسم منتج Odoo أو أدخل رقمه" style="width:100%;direction:ltr"></label>');
       mapped.push({line,item,chosen});
     }
     $("#so-maplist").innerHTML='<datalist id="so-products-list">'+odooProducts.map(p=>'<option value="'+p.id+' | '+String(p.name||"").replace(/[&<>"]/g," ")+' | '+String(p.default_code||"")+'"></option>').join("")+'</datalist>'+html.join("");
     const payloadLines=[];
+    const nextMap={...savedMap};
     for(const el of root.querySelectorAll(".so-product-map")){
       const id=Number(String(el.value).split("|")[0].trim());
       const p=odooProducts.find(x=>x.id===id);
@@ -101,7 +104,9 @@
       const unit=rel(p.uom_id);
       if(unit.trim().toLowerCase()!==String(line.unit).trim().toLowerCase()) throw new Error("وحدة غير متطابقة للصنف "+item.ar+": طلب المنظومة ("+line.unit+") ووحدة Odoo ("+unit+"). لن يتم تحويل أو تخمين الوحدات.");
       payloadLines.push({odooProductId:p.id,quantity:line.quantity,unit});
+      nextMap[line.storeItemId]=p.id;
     }
+    await chrome.storage.local.set({storeOdooProductMap:nextMap});
     const data={approved:true,orderNo:order.no,department:dept,lines:payloadLines};
     $("#so-json").value=JSON.stringify(data,null,2);
     $("#so-validate").click();
