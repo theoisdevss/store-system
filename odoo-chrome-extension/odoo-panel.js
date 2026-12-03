@@ -82,7 +82,8 @@
     if(!$("#so-order").value || !storeOrders[idx]) throw new Error("اختر طلبًا معتمدًا أولاً.");
     const order=storeOrders[idx], dept=$("#so-dept").value;
     if(!dept) throw new Error("اختر قسم الصرف الصحيح يدويًا قبل المطابقة.");
-    if(!odooProducts.length) odooProducts=await rpc("product.product","search_read",[],{domain:[["active","=",true]],fields:["id","name","default_code","barcode","uom_id"],limit:2000,order:"name asc"});\n    odooProducts=odooProducts.filter(p=>!isDefaultProduct(p));
+    if(!odooProducts.length) odooProducts=await rpc("product.product","search_read",[],{domain:[["active","=",true]],fields:["id","name","default_code","barcode","uom_id"],limit:2000,order:"name asc"});
+    odooProducts=odooProducts.filter(p=>!isDefaultProduct(p));
     const byStore=new Map(storeItems.map(x=>[Number(x.id),x]));
     const savedResult=await chrome.storage.local.get("storeOdooProductMap");
     const savedMap=savedResult.storeOdooProductMap||{};
@@ -134,7 +135,11 @@
     return payload.result;
   }
   function rel(v){return Array.isArray(v) ? v[1] || "" : "";}
-  function isDefaultProduct(product){\n    const text=[product?.name,product?.default_code].filter(Boolean).join(" ").toLowerCase();\n    return /(^|[^a-z0-9])default([^a-z0-9]|$)/i.test(text);\n  }\n  function normalizeName(value){
+  function isDefaultProduct(product){
+    const text=[product?.name,product?.default_code].filter(Boolean).join(" ").toLowerCase();
+    return /(^|[^a-z0-9])default([^a-z0-9]|$)/i.test(text);
+  }
+  function normalizeName(value){
     return String(value||"").toLowerCase().normalize("NFKD")
       .replace(/[\u064B-\u065F\u0670]/g,"").replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ـ/g,"")
       .replace(/[^\p{L}\p{N}]+/gu," ").trim().replace(/\s+/g," ");
