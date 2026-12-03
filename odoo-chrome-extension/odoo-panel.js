@@ -82,7 +82,7 @@
     if(!$("#so-order").value || !storeOrders[idx]) throw new Error("اختر طلبًا معتمدًا أولاً.");
     const order=storeOrders[idx], dept=$("#so-dept").value;
     if(!dept) throw new Error("اختر قسم الصرف الصحيح يدويًا قبل المطابقة.");
-    if(!odooProducts.length) odooProducts=await rpc("product.product","search_read",[],{domain:[["active","=",true]],fields:["id","name","default_code","uom_id"],limit:2000,order:"name asc"});
+    if(!odooProducts.length) odooProducts=await rpc("product.product","search_read",[],{domain:[["active","=",true]],fields:["id","name","default_code","barcode","uom_id"],limit:2000,order:"name asc"});
     const byStore=new Map(storeItems.map(x=>[Number(x.id),x]));
     const savedResult=await chrome.storage.local.get("storeOdooProductMap");
     const savedMap=savedResult.storeOdooProductMap||{};
@@ -140,7 +140,7 @@
       .replace(/[^\\p{L}\\p{N}]+/gu," ").trim().replace(/\\s+/g," ");
   }
   function autoMatch(item,products){
-    const codes=[item.sku,item.barcode].filter(Boolean).map(x=>String(x).trim().toLowerCase());
+    const codes=[item.code,item.sku,item.barcode].filter(Boolean).map(x=>String(x).trim().toLowerCase());
     if(codes.length){
       const byCode=products.filter(p=>codes.includes(String(p.default_code||"").trim().toLowerCase())||codes.includes(String(p.barcode||"").trim().toLowerCase()));
       if(byCode.length===1)return byCode[0];
