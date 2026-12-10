@@ -770,8 +770,8 @@ function renderIssue(){
   const short=ids.filter(id=>o.items[id].iss<o.items[id].req).length;
   $('#issue').innerHTML=`<div class="worker-order-head"><div class="worker-order-number">${L('طلب رقم','Order No.')} <b>${escHtml(o.no)}</b></div><label class="worker-dept-edit">${L('القسم','Department')} <select id="workerDept" ${o.submitted?'disabled':''}>${Object.entries(D).map(([k,v])=>`<option value="${escHtml(k)}" ${k===o.dept?'selected':''}>${escHtml(deptLabel(v))}</option>`).join('')}</select></label><div class="worker-order-status">${miss?L('باقي أجزاء من الطلب — امسحها أولاً','More order parts are missing — scan them first'):short?L(short+' أصناف بها نقص',short+' items short'):L('كل الكميات متوفرة','All quantities available')}</div></div>
   <table class="worker-order-table"><thead><tr><th>${L('الصنف','Item')}</th><th>${L('المطلوب','Requested')}</th><th>${L('المصروف','Issued')}</th></tr></thead><tbody>${rows}</tbody></table>
-  <p class="st ${miss?'bad':''}">${miss?L('لا يمكن تسجيل الصرف قبل تحميل جميع أجزاء الطلب.','Issuing cannot be confirmed until all order parts are loaded.'):L('الكميات المصروفة تبدأ مساوية للمطلوب. غيّر الصنف الذي لم تتوفر كميته فقط.','Issued quantities start equal to requested. Change only items that are unavailable.')}</p>
-  <div class="row" style="margin-top:12px"><button class="btn ok" id="fc" ${FINAL_SAVING||miss||o.submitted?'disabled':''}>${o.submitted?L('تم تسجيل الصرف ✓','Issue recorded ✓'):L('تأكيد الصرف','Confirm issue')}</button></div>
+  <p class="st ${miss?'bad':''}">${miss?L('تنبيه: تم تحميل '+got+' من '+o.total+' أجزاء. يمكنك تأكيد صرف الأصناف الظاهرة فقط.','Warning: '+got+' of '+o.total+' parts loaded. You can confirm only the items shown.'):L('الكميات المصروفة تبدأ مساوية للمطلوب. غيّر الصنف الذي لم تتوفر كميته فقط.','Issued quantities start equal to requested. Change only items that are unavailable.')}</p>
+  <div class="row" style="margin-top:12px"><button class="btn ok" id="fc" ${FINAL_SAVING||o.submitted?'disabled':''}>${o.submitted?L('تم تسجيل الصرف ✓','Issue recorded ✓'):L('تأكيد الصرف','Confirm issue')}</button></div>
   ${o.submitted?`<div class="receipt-panel st"><b>${L('باركود تأكيد الاستلام','Recipient Receipt QR')}</b><p>${L('اعرض هذا الباركود للشيف أو مسؤول القسم ليمسحه بكاميرا جواله ويؤكد استلام الأصناف.','Show this QR code to the chef or department manager so they can scan it and confirm receipt.')}</p><div id="receiptQr" class="qrs"></div><div class="row"><button class="btn alt" id="receiptRetry">${L('إظهار الباركود','Generate QR')}</button><button class="btn alt" id="receiptCopy" ${o.receiptToken?'':'disabled'}>${L('نسخ رابط التأكيد','Copy confirmation link')}</button></div><div id="receiptStatus" class="st" hidden></div></div>`:''}`;
   if(o.submitted&&o.receiptToken)renderReceiptQr().catch(()=>{});
   return;
@@ -1000,10 +1000,11 @@ async function createReceiptLink(){
 }
 async function issueOrder(){
  if(!chk()||!o||o.submitted||FINAL_SAVING)return;
- if(Object.keys(o.parts).length<o.total)return toast('امسح جميع أجزاء الطلب أولاً / Scan all order parts first');
+ const missingParts=Math.max(0,(o.total||0)-Object.keys(o.parts).length);
  const ids=Object.keys(o.items).map(Number);
+ if(!ids.length)return toast('لا توجد أصناف محمّلة للصرف / No loaded items to issue');
  const short=ids.filter(id=>o.items[id].iss<o.items[id].req);
- const msg=short.length?' يوجد '+short.length+' أصناف بكميات أقل من المطلوب، وسيُسجل الباقي كنقص.':' سيتم تسجيل الكميات المطلوبة كاملة.';
+ const msg=(missingParts?' الطلب غير مكتمل: '+missingParts+' أجزاء غير محمّلة، وسيُسجل فقط ما تم تحميله.':'')+(short.length?' يوجد '+short.length+' أصناف بكميات أقل من المطلوب، وسيُسجل الباقي كنقص.':' سيتم تسجيل الكميات المطلوبة كاملة.');
  if(!confirm('تأكيد صرف الطلب '+o.no+'؟'+msg+'\nهل الكميات المصروفة صحيحة؟'))return;
  FINAL_SAVING=true;renderIssue();
  try{
