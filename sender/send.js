@@ -220,8 +220,13 @@ async function main(){
    return;
   }else{
    const tz=cfg.timezone||'Africa/Tripoli',now=localParts(new Date(),tz);
-   if(!atOrAfter(now,cfg.time||'15:00')){
-    console.log('Waiting for configured local time '+(cfg.time||'15:00')+' '+tz);
+   const today=now.year+'-'+now.month+'-'+now.day;
+   if(cfg.last_sent_date===today){
+    console.log('Daily consolidated email already sent for '+today+'; later approvals are held for the next daily email');
+    return;
+   }
+   if(!atOrAfter(now,cfg.time||'14:30')){
+    console.log('Waiting for configured local time '+(cfg.time||'14:30')+' '+tz);
     return;
    }else{
     const created=cfg.enabled_at||'1970-01-01T00:00:00.000Z';
@@ -258,6 +263,16 @@ async function main(){
  for(const d of rows){if(!grouped.has(d.hotel))grouped.set(d.hotel,[]);grouped.get(d.hotel).push(d);}
  let ok=true;
  for(const [hotel,orders] of grouped){const g=by(hotel);ok=(await sendBatch(orders,g.to,g.cc,hname[hotel]||'',ctx))&&ok;}
- if(!ok)process.exitCode=1;
+ if(!ok){process.exitCode=1;return;}
+ if(mode==='auto'){
+  const cfgRows=await rest('app_secrets?select=value&key=eq.auto_send_config');
+  let cfg={};try{cfg=JSON.parse(cfgRows[0]?.value||'{}')}catch(e){}
+  const tz=cfg.timezone||'Africa/Tripoli',now=localParts(new Date(),tz);
+  const today=now.year+'-'+now.month+'-'+now.day;
+  await rest('app_secrets?key=eq.auto_send_config',{
+   method:'PATCH',headers:REP,body:JSON.stringify({value:JSON.stringify({...cfg,last_sent_date:today})})
+  });
+  console.log('Daily consolidated dispatch completed and locked for '+today);
+ }
 }
 main().catch(e=>{console.error('Fatal: '+(e.message||e));process.exit(1);});
