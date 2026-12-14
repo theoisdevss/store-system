@@ -259,6 +259,7 @@ async function main(){
   cc:uniq(rec.filter(r=>r.hotel===h&&r.kind==='cc').map(addr))
  });
  const ctx=await loadContext();
+ const runStarted=new Date().toISOString();
  const grouped=new Map();
  for(const d of rows){if(!grouped.has(d.hotel))grouped.set(d.hotel,[]);grouped.get(d.hotel).push(d);}
  let ok=true;
@@ -267,6 +268,8 @@ async function main(){
  if(mode==='auto'){
   const cfgRows=await rest('app_secrets?select=value&key=eq.auto_send_config');
   let cfg={};try{cfg=JSON.parse(cfgRows[0]?.value||'{}')}catch(e){}
+  const sentToday=await rest('deliveries?select=key&status=eq.sent&sent_at=gte.'+enc(runStarted)+'&limit='+LIMIT);
+  if(!sentToday.length){console.log('No email was sent in this run; daily lock was not set so signed orders can be retried');return;}
   const tz=cfg.timezone||'Africa/Tripoli',now=localParts(new Date(),tz);
   const today=now.year+'-'+now.month+'-'+now.day;
   await rest('app_secrets?key=eq.auto_send_config',{
