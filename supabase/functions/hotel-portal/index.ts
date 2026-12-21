@@ -147,12 +147,38 @@ Deno.serve(async (req: Request) => {
     if (action === "hotel_info") return respond(hotel);
 
     if (action === "hotel_items") {
-      const { data, error } = await admin.rpc("hotel_items", { k: key });
-      if (error) {
-        console.error("hotel_items failed");
-        return respond({ error: "Unable to load hotel items" }, 500);
+      const hotelCode = String(hotel.code || "");
+      if (!/^[A-Z0-9_-]{2,24}$/.test(hotelCode)) {
+        return respond({ error: "Unable to validate hotel items scope" }, 500);
       }
-      return respond(data || []);
+
+      // The RPC response was silently capped at 1,000 rows by the Data API.
+      // Read the same hotel-scoped set in smaller pages so every item is returned.
+      const pageSize = 500;
+      const allItems = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await admin
+          .from("items")
+          .select("id,ar,en,code,sku")
+          .or(`hotels.eq.{},hotels.cs.{${hotelCode}}`)
+          .order("id", { ascending: true })
+          .range(offset, offset + pageSize - 1);
+
+        if (error) {
+          console.error("hotel_items paged query failed");
+          return respond({ error: "Unable to load hotel items" }, 500);
+        }
+
+        const page = data || [];
+        allItems.push(...page);
+        if (page.length < pageSize) break;
+        if (allItems.length >= 20000) {
+          console.error("hotel_items exceeded safety limit");
+          return respond({ error: "Hotel item list exceeds the supported limit" }, 500);
+        }
+      }
+
+      return respond(allItems);
     }
 
     if (action === "hotel_add_item") {
